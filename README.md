@@ -3,6 +3,7 @@
 Tinder for your watchlist. A self-hosted web app (installable PWA) for two partners to swipe on movies & TV shows. When you both like the same title it's a **Match** — and it's requested on **Jellyseerr** automatically (→ Sonarr/Radarr).
 
 - Swipe right = Like, left = Nope, up = Super-Like, down = Seen, ↺ = Undo (arrow keys / `Z` on desktop)
+- When your partner completes a match while you're away, the match screen greets you next time you open the app (optional ntfy push, see below)
 - Not sure yet? **Skip for now** (clock button / `S`) takes a title out of your deck without affecting your taste profile; it comes back after 3 days
 - Joint recommendation engine (TMDB) learns from both partners' swipes and seed favorites
 - Deck filters: release year, minimum rating, original language, country of origin, hidden genres
@@ -98,6 +99,9 @@ credentials. 5 failed attempts from one IP lock login for 15 minutes. Sessions a
 | `AUTO_REQUEST_ENABLED` | `true` | Initial value of the *Auto-request* toggle |
 | `TV_REQUEST_MODE` | `all` | Initial value: `all` seasons or `first_season` |
 | `DATABASE_URL` | `sqlite+aiosqlite:////app/data/matcharr.db` | SQLite location (persisted in `./data`) |
+| `NTFY_URL` / `NTFY_TOPIC_1` / `NTFY_TOPIC_2` | — | Optional [ntfy](https://ntfy.sh) push to the partner when a match happens (one topic per partner) |
+| `NTFY_TOKEN` | — | ntfy access token, if your server needs one |
+| `APP_URL` | — | Matcharr's address, so tapping the notification opens it |
 
 Runtime settings live in the **Settings** tab and are stored in the database (env values are only defaults):
 Auto-request, TV request mode, Hide partner dislikes, Include library items, and the **deck filters**

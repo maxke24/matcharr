@@ -131,6 +131,8 @@ export const api = {
     }),
   undo: (userId: number) => post<{ undone: Action; card: Card | null }>(`/api/swipe/undo?user_id=${userId}`),
   matches: () => req<MatchItem[]>("/api/matches"),
+  unseenMatches: () => req<MatchItem[]>("/api/matches/unseen"),
+  markSeen: (id: number) => post<{ ok: boolean }>(`/api/matches/${id}/seen`),
   retry: (id: number) => post<MatchItem>(`/api/matches/${id}/retry-request`),
   search: (q: string) => req<Card[]>(`/api/search?q=${encodeURIComponent(q)}`),
   onboard: (userId: number, likes: Card[], dislikes: Card[] = []) =>

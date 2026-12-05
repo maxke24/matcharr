@@ -84,6 +84,12 @@ async def jf_auth(user, pw):
     return {"alex": "Alex", "sam": "sam", "guest": "Guest"}.get(user) if pw == "pw" else None
 jellyfin.authenticate = jf_auth
 
+from backend.services import notify
+pushes = []
+async def fake_push(*args):
+    pushes.append(args)
+notify.match = fake_push
+
 with TestClient(app) as c:
     def as_user(name):
         c.cookies.clear()
@@ -117,7 +123,16 @@ with TestClient(app) as c:
 
     ms = c.get("/api/matches").json()
     assert len(ms) == 1 and ms[0]["display_status"] == "Requested"
+    assert c.get("/api/matches/unseen").json() == [], "the one who completed the match saw it already"
+    assert pushes and pushes[0][0] == 1 and pushes[0][1].lower() == "sam", pushes
 
+    as_user("alex")
+    unseen = c.get("/api/matches/unseen").json()
+    assert [m["media"]["tmdb_id"] for m in unseen] == [t], "partner gets the match on next visit"
+    assert c.post(f"/api/matches/{unseen[0]['id']}/seen").json() == {"ok": True}
+    assert c.get("/api/matches/unseen").json() == []
+    as_user("sam")
+    assert c.get("/api/matches/unseen").json() == [], "marking seen for one partner keeps the other's state"
     as_user("alex")
     w_before = c.get("/api/profile/1/stats").json()["top_genres"]
     c.post("/api/swipe", json={"user_id": 1, "tmdb_id": 120, "media_type": "movie", "action": "superlike"})

@@ -418,7 +418,7 @@ export function DetailsSheet({ card: c, onClose, onTrailer, onAct, footer }: {
 }
 
 // The one orchestrated moment: both partners' strokes slide in and meet, then the sentence.
-function MatchModal({ match, onClose, onOpenMatches }: { match: MatchItem; onClose: () => void; onOpenMatches: () => void }) {
+export function MatchModal({ match, onClose, onOpenMatches, more = 0 }: { match: MatchItem; onClose: () => void; onOpenMatches: () => void; more?: number }) {
   const ok = match.jellyseerr_requested;
   const [users, setUsers] = useState<User[] | null>(null);
   useEffect(() => {
@@ -445,7 +445,7 @@ function MatchModal({ match, onClose, onOpenMatches }: { match: MatchItem; onClo
               {ok ? "Requested on Jellyseerr." : match.can_retry ? "The request didn't go through. Retry it from Matches." : "Saved to your matches."}
             </div>
             <div className="mt-8 flex flex-wrap gap-3" onClick={(e) => e.stopPropagation()}>
-              <button onClick={onClose} className={btnPrimary}>Keep swiping</button>
+              <button onClick={onClose} className={btnPrimary}>{more > 0 ? `Next match (${more} more)` : "Keep swiping"}</button>
               <button onClick={onOpenMatches} className={btnGhost}>See all matches</button>
             </div>
           </div>

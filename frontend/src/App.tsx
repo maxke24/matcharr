@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, User } from "./api";
-import Deck from "./Deck";
+import { api, MatchItem, User } from "./api";
+import Deck, { MatchModal } from "./Deck";
 import { Matches, SettingsPage, Taste } from "./Pages";
 import { applyTheme, Avatar, btnPrimary, Icon, IconName, Logo, slot, Toaster } from "./ui";
 
@@ -46,6 +46,32 @@ export default function App() {
     root.setProperty("--me", `var(${slot(user.id)})`);
     root.setProperty("--partner", `var(${slot(user.id === 1 ? 2 : 1)})`);
   }, [user]);
+
+  // matches your partner completed while you were away: same popup, shown once each
+  const [unseen, setUnseen] = useState<MatchItem[]>([]);
+  useEffect(() => {
+    if (!user?.onboarded) return;
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      api.unseenMatches().then((ms) => {
+        if (ms.length) {
+          setUnseen((cur) => [...cur, ...ms.filter((m) => !cur.some((c) => c.id === m.id))]);
+          refreshUser();
+        }
+      }).catch(() => {});
+    };
+    check();
+    const iv = setInterval(check, 30_000);
+    document.addEventListener("visibilitychange", check);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", check); };
+  }, [user?.id, user?.onboarded]);
+  const dismissUnseen = (openMatches = false) => {
+    const [first, ...rest] = unseen;
+    if (first) api.markSeen(first.id).catch(() => {});
+    if (openMatches) rest.forEach((m) => api.markSeen(m.id).catch(() => {}));
+    setUnseen(openMatches ? [] : rest);
+    if (openMatches) setTab("matches");
+  };
 
   if (user === undefined)
     return (
@@ -129,6 +155,7 @@ export default function App() {
           ))}
         </nav>
       </div>
+      {unseen[0] && <MatchModal key={unseen[0].id} match={unseen[0]} more={unseen.length - 1} onClose={() => dismissUnseen()} onOpenMatches={() => dismissUnseen(true)} />}
       <Toaster />
     </div>
   );

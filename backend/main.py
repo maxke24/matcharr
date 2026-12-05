@@ -16,7 +16,7 @@ from backend import database as cfg
 from backend.database import AsyncSession, SessionLocal, engine, get_db
 from backend.models import Base, MediaCache, Match, Swipe, TasteWeight, User
 from backend.schemas import LoginIn, OnboardIn, SettingsIn, SwipeIn
-from backend.services import jellyfin, jellyseerr, recommender as rec, tmdb
+from backend.services import jellyfin, jellyseerr, notify, recommender as rec, tmdb
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("matcharr")
@@ -39,6 +39,11 @@ async def lifespan(_: FastAPI):
         for col in ("original_language", "origin_country_json"):
             if conn.dialect.name == "sqlite" and col not in have:
                 await conn.execute(text(f"ALTER TABLE media_cache ADD COLUMN {col} TEXT"))
+        if conn.dialect.name == "sqlite":
+            mcols = {r[1] for r in (await conn.execute(text("PRAGMA table_info(matches)"))).all()}
+            if "seen_by" not in mcols:  # matches from before this column existed count as seen by both
+                await conn.execute(text("ALTER TABLE matches ADD COLUMN seen_by TEXT"))
+                await conn.execute(text("UPDATE matches SET seen_by = '1,2'"))
     async with SessionLocal() as db:
         for uid, (name, color, _) in USERS.items():
             u = await db.get(User, uid)
@@ -265,7 +270,8 @@ async def swipe(request: Request, body: SwipeIn, db: AsyncSession = Depends(get_
 
     match = await db.scalar(select(Match).where(Match.tmdb_id == body.tmdb_id, Match.media_type == body.media_type))
     if match is None:
-        match = Match(tmdb_id=body.tmdb_id, media_type=body.media_type)
+        # whoever completes the match sees the popup now; the partner gets it on their next visit (+ ntfy if set up)
+        match = Match(tmdb_id=body.tmdb_id, media_type=body.media_type, seen_by=str(body.user_id))
         db.add(match)
         try:
             await db.commit()
@@ -275,6 +281,10 @@ async def swipe(request: Request, body: SwipeIn, db: AsyncSession = Depends(get_
         else:
             await request_match(db, match, await rec.get_settings(db))
             await db.commit()
+            notify.match_later(rec.partner_of(body.user_id), USERS[body.user_id][0], media.title,
+                               tmdb.poster_url(media.poster_path))
+    mark_seen(match, body.user_id)
+    await db.commit()
     await db.refresh(match)
     return {"matched": True, "match_details": match_out(match, media)}
 
@@ -304,6 +314,32 @@ async def matches(db: AsyncSession = Depends(get_db)):
     await rec.refresh_status(db, [x for x in medias if x], force=True)
     await db.commit()
     return [match_out(m, x) for m, x in zip(ms, medias)]
+
+
+def seen_ids(m: Match) -> set[int]:
+    return {int(x) for x in (m.seen_by or "").split(",") if x.strip().isdigit()}
+
+
+def mark_seen(m: Match, user_id: int) -> None:
+    m.seen_by = ",".join(str(i) for i in sorted(seen_ids(m) | {user_id}))
+
+
+@app.get("/api/matches/unseen")
+async def unseen_matches(request: Request, db: AsyncSession = Depends(get_db)):
+    """Matches the signed-in partner hasn't had the popup for yet (their partner completed them), oldest first."""
+    uid = request.state.uid
+    ms = [m for m in (await db.scalars(select(Match).order_by(Match.matched_at))).all() if uid not in seen_ids(m)]
+    return [match_out(m, await rec.get_media(db, m.media_type, m.tmdb_id)) for m in ms]
+
+
+@app.post("/api/matches/{match_id}/seen")
+async def match_seen(match_id: int, request: Request, db: AsyncSession = Depends(get_db)):
+    m = await db.get(Match, match_id)
+    if m is None:
+        raise HTTPException(404, "Match not found")
+    mark_seen(m, request.state.uid)
+    await db.commit()
+    return {"ok": True}
 
 
 @app.post("/api/matches/{match_id}/retry-request")

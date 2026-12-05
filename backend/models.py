@@ -72,6 +72,7 @@ class Match(Base):
     jellyseerr_requested: Mapped[bool] = mapped_column(Boolean, default=False)
     jellyseerr_request_id: Mapped[int | None] = mapped_column(Integer)
     jellyseerr_status_text: Mapped[str | None] = mapped_column(Text)
+    seen_by: Mapped[str | None] = mapped_column(Text)  # comma-separated user ids that have seen the match popup
 
 
 class Setting(Base):
