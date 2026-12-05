@@ -24,6 +24,23 @@ async def details(mt, i):
             "videos": {"results": [{"site": "YouTube", "type": "Trailer", "key": "abc"}]}}
 
 
+async def full_details(mt, i):
+    return {**await details(mt, i), "runtime": 154, "tagline": "Tag", "title": f"T{i}", "original_title": f"T{i}",
+            "production_countries": [{"iso_3166_1": "BE", "name": "Belgium"}],
+            "spoken_languages": [{"iso_639_1": "en", "english_name": "English"}],
+            "production_companies": [{"name": "Studio"}], "external_ids": {"imdb_id": "tt1"},
+            "release_dates": {"results": [{"iso_3166_1": "US", "release_dates": [{"certification": "R"}]},
+                                          {"iso_3166_1": "BE", "release_dates": [{"certification": ""}, {"certification": "16"}]}]},
+            "credits": {"cast": [{"name": "Ann", "character": "Hero", "profile_path": "/a.jpg"}],
+                        "crew": [{"name": "Dee", "job": "Director"}, {"name": "Wri", "job": "Writer"}]},
+            "videos": {"results": [
+                {"site": "YouTube", "type": "Clip", "key": "clip", "official": True, "iso_639_1": "en", "published_at": "2024"},
+                {"site": "YouTube", "type": "Trailer", "key": "fan", "official": False, "iso_639_1": "en", "published_at": "2023"},
+                {"site": "YouTube", "type": "Trailer", "key": "old", "official": True, "iso_639_1": "en", "published_at": "2001"},
+                {"site": "YouTube", "type": "Trailer", "key": "new", "official": True, "iso_639_1": "en", "published_at": "2002"},
+                {"site": "Vimeo", "type": "Trailer", "key": "vim"}]}}
+
+
 discover_calls = []
 
 
@@ -51,6 +68,7 @@ async def request(mt, i, mode):
     return 77, None
 
 tmdb.configured = lambda: True
+tmdb.full_details = full_details
 tmdb.details, tmdb.recommendations, tmdb.similar, tmdb.discover = details, lst, lst, disc
 tmdb.genre_map = genre_map
 
@@ -143,6 +161,13 @@ with TestClient(app) as c:
     p = next(k for k in discover_calls if "primary_release_date.gte" in k)
     assert p["primary_release_date.gte"] == "2030-01-01" and p["with_original_language"] == "en" and p["vote_average.gte"] == 6.0, p
     assert "18" in p.get("without_genres", ""), p
+    # details sheet: facts, cast, rating by country preference, trailers ranked official > newest, fan/clip last
+    info = c.get("/api/title/movie/120").json()
+    assert info["countries"] == ["Belgium"] and info["people"] == ["Dee"] and info["runtime"] == 154, info
+    assert info["rating"] == {"value": "16", "country": "BE"} and info["cast"][0]["character"] == "Hero", info
+    assert info["trailers"] == ["new", "old", "fan", "clip"], info["trailers"]
+    assert info["imdb_url"] == "https://www.imdb.com/title/tt1/" and info["original_title"] is None, info
+    assert c.get("/api/title/person/1").status_code == 404
     assert c.get("/api/health").json()["database"] is True
     c.post("/api/auth/logout")
     assert c.get("/api/auth/me").status_code == 401

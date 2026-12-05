@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { api } from "./api";
 import type { Card, User } from "./api";
 
 /* ---------- Icons (inline SVG, lucide-style) ---------- */
@@ -114,7 +115,7 @@ export function Sheet({ onClose, children, className = "" }: { onClose: () => vo
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-night/60 backdrop-blur-[2px] animate-[fadein_.2s]" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal
-        className={`relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-card sm:rounded-card bg-surface shadow-lift animate-[sheet_.3s_cubic-bezier(.2,.9,.3,1)] pb-[env(safe-area-inset-bottom)] ${className}`}>
+        className={`relative w-full ${/max-w-/.test(className) ? "" : "sm:max-w-lg"} max-h-[92vh] overflow-y-auto rounded-t-card sm:rounded-card bg-surface shadow-lift animate-[sheet_.3s_cubic-bezier(.2,.9,.3,1)] pb-[env(safe-area-inset-bottom)] ${className}`}>
         <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 w-9 h-9 grid place-items-center rounded-full bg-night/60 text-paper backdrop-blur hover:bg-night/85">
           <Icon name="x" className="w-4 h-4" />
         </button>
@@ -124,19 +125,111 @@ export function Sheet({ onClose, children, className = "" }: { onClose: () => vo
   );
 }
 
-export function TrailerModal({ youtubeKey, onClose }: { youtubeKey: string; onClose: () => void }) {
+/* ---------- Trailer player ---------- */
+// YouTube IFrame API, so we hear about unplayable videos (removed, embedding off, or blocked by
+// YouTube Restricted Mode, e.g. a DNS filter's Safe Search) and can move on to the next trailer.
+type YTPlayer = { destroy: () => void; loadVideoById: (id: string) => void };
+type YTNamespace = { Player: new (el: HTMLElement, o: object) => YTPlayer };
+declare global { interface Window { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void } }
+let ytApi: Promise<YTNamespace> | null = null;
+function loadYouTubeApi(): Promise<YTNamespace> {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  ytApi ??= new Promise<YTNamespace>((resolve, reject) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { prev?.(); resolve(window.YT!); };
+    const s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api";
+    s.onerror = () => { ytApi = null; reject(new Error("YouTube API blocked")); };
+    document.head.append(s);
+  });
+  return ytApi;
+}
+
+export function TrailerModal({ card, onClose }: { card: Card; onClose: () => void }) {
+  const [keys, setKeys] = useState<string[]>(card.trailer_key ? [card.trailer_key] : []);
+  const [i, setI] = useState(0);
+  const [failed, setFailed] = useState<Set<string>>(new Set());
+  const [apiDown, setApiDown] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  const player = useRef<YTPlayer | null>(null);
+  const keysRef = useRef(keys);
+  keysRef.current = keys;
+  const iRef = useRef(i);
+  iRef.current = i;
+
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
+
+  // ranked alternatives from the details endpoint; keep the one already playing first
+  useEffect(() => {
+    api.title(card.media_type, card.tmdb_id)
+      .then((info) => setKeys((cur) => [...cur, ...info.trailers.filter((t) => !cur.includes(t))]))
+      .catch(() => {});
+  }, [card.media_type, card.tmdb_id]);
+
+  const key = keys[i];
+  const allFailed = keys.length > 0 && keys.every((k) => failed.has(k));
+
+  useEffect(() => {
+    if (!key || player.current || !host.current) return;
+    let gone = false;
+    loadYouTubeApi().then((YT) => {
+      if (gone || !host.current) return;
+      player.current = new YT.Player(host.current, {
+        host: "https://www.youtube-nocookie.com", videoId: key, width: "100%", height: "100%",
+        playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
+        events: {
+          onError: () => {
+            const bad = keysRef.current[iRef.current];
+            setFailed((f) => new Set(f).add(bad));
+            const next = keysRef.current.findIndex((k, j) => j > iRef.current && k !== bad);
+            if (next >= 0) setI(next);
+          },
+        },
+      });
+    }).catch(() => setApiDown(true));
+    return () => { gone = true; };
+  }, [key]);
+  useEffect(() => { if (player.current && key) player.current.loadVideoById(key); }, [key]);
+  useEffect(() => () => player.current?.destroy(), []);
+
+  const watchUrl = key ? `https://www.youtube.com/watch?v=${key}` : null;
   return (
     <div className="fixed inset-0 z-[60] bg-night/95 text-paper flex flex-col items-center justify-center p-4 animate-[fadein_.2s]" onClick={onClose}>
-      <div className="w-full aspect-video max-w-4xl">
-        <iframe className="w-full h-full rounded-card shadow-lift" src={`https://www.youtube-nocookie.com/embed/${youtubeKey}?autoplay=1`}
-          title="Trailer" allow="autoplay; encrypted-media; fullscreen" allowFullScreen />
+      <div className="w-full max-w-4xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-baseline justify-between gap-4 mb-3">
+          <h2 className="font-display font-bold text-2xl leading-none truncate">{card.title}</h2>
+          {keys.length > 1 && !allFailed && <span className="text-sm text-paper/60 tabular-nums shrink-0">Trailer {i + 1} of {keys.length}</span>}
+        </div>
+        <div className="relative w-full aspect-video rounded-card overflow-hidden bg-black shadow-lift">
+          {!key && <p className="absolute inset-0 grid place-items-center text-paper/70 p-6 text-center">No trailer found for this title.</p>}
+          {key && apiDown && (
+            <iframe className="absolute inset-0 w-full h-full" src={`https://www.youtube-nocookie.com/embed/${key}?autoplay=1&playsinline=1&rel=0`}
+              title="Trailer" allow="autoplay; encrypted-media; fullscreen" allowFullScreen />
+          )}
+          {key && !apiDown && <div className="absolute inset-0 [&>iframe]:w-full [&>iframe]:h-full"><div ref={host} /></div>}
+          {allFailed && (
+            <div className="absolute inset-0 grid place-items-center bg-night p-6 text-center">
+              <div className="max-w-md">
+                <p className="font-display font-bold text-3xl leading-none">YouTube won't play {keys.length > 1 ? "any of these trailers" : "this trailer"} here</p>
+                <p className="text-paper/70 mt-3">The video may be age-restricted. Networks with YouTube Restricted Mode on (for example through a DNS filter's Safe Search) block those.</p>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          {keys.length > 1 && !allFailed && (
+            <button onClick={() => setI((i + 1) % keys.length)} className="px-4 py-2 rounded-ctl border border-paper/25 font-semibold hover:border-paper/50">
+              Try another trailer
+            </button>
+          )}
+          {watchUrl && <a href={watchUrl} target="_blank" rel="noopener" className="px-4 py-2 rounded-ctl border border-paper/25 font-semibold hover:border-paper/50">Open on YouTube ↗</a>}
+          <button onClick={onClose} className="ml-auto px-4 py-2 rounded-ctl font-semibold flex items-center gap-2 text-paper/80 hover:text-paper"><Icon name="x" className="w-4 h-4" /> Close</button>
+        </div>
       </div>
-      <button className="mt-6 px-4 py-2 rounded-ctl border border-paper/25 font-semibold flex items-center gap-2 hover:border-paper/50"><Icon name="x" className="w-4 h-4" /> Close</button>
     </div>
   );
 }

@@ -65,6 +65,28 @@ export interface Stats {
   recent: (Card & { action: Action; created_at: string | null })[];
 }
 
+export interface TitleInfo {
+  tagline: string | null;
+  status: string | null;
+  original_title: string | null;
+  original_language: string | null;
+  languages: string[];
+  countries: string[];
+  release_date: string | null;
+  last_air_date: string | null;
+  runtime: number | null;
+  number_of_seasons: number | null;
+  number_of_episodes: number | null;
+  people: string[];
+  people_role: string;
+  companies: string[];
+  rating: { value: string; country: string } | null;
+  cast: { name: string; character: string | null; profile_url: string | null }[];
+  imdb_url: string | null;
+  tmdb_url: string;
+  trailers: string[];
+}
+
 export interface Health {
   database: boolean;
   tmdb: boolean;
@@ -121,5 +143,6 @@ export const api = {
   saveSettings: (s: Partial<Settings>) => post<Settings>("/api/settings", s),
   health: () => req<Health>("/api/health"),
   users: () => req<User[]>("/api/users"),
+  title: (mediaType: MediaType, tmdbId: number) => req<TitleInfo>(`/api/title/${mediaType}/${tmdbId}`),
   filterOptions: () => req<FilterOptions>("/api/filter-options"),
 };

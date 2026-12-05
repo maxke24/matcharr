@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Action, activeFilters, api, Card, MatchItem, User } from "./api";
+import { Action, activeFilters, api, Card, MatchItem, TitleInfo, User } from "./api";
 import { Badge, btnGhost, btnLike, btnPrimary, Empty, Icon, IconName, personVar, Poster, Segmented, Sheet, toast, TrailerModal, typeLabel } from "./ui";
 
 const FILTERS = [["all", "All"], ["movie", "Movies"], ["tv", "Series"]] as const;
@@ -20,7 +20,7 @@ export default function Deck({ userId, onMatch, onOpenMatches, onOpenFilters }: 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [match, setMatch] = useState<MatchItem | null>(null);
-  const [trailer, setTrailer] = useState<string | null>(null);
+  const [trailer, setTrailer] = useState<Card | null>(null);
   const [details, setDetails] = useState<Card | null>(null);
   const [fly, setFly] = useState<Fly | null>(null);
   const fetching = useRef(false);
@@ -156,7 +156,7 @@ export default function Deck({ userId, onMatch, onOpenMatches, onOpenFilters }: 
             const isTop = i === arr.length - 1;
             return (
               <SwipeCard key={key(c)} card={c} isTop={isTop} depth={arr.length - 1 - i} fly={isTop ? fly : null}
-                onSwipe={act} onDetails={() => setDetails(c)} onTrailer={() => setTrailer(c.trailer_key!)} />
+                onSwipe={act} onDetails={() => setDetails(c)} onTrailer={() => setTrailer(c)} />
             );
           })}
         </div>
@@ -178,11 +178,11 @@ export default function Deck({ userId, onMatch, onOpenMatches, onOpenFilters }: 
       </div>
 
       {details && (
-        <DetailsSheet card={details} onClose={() => setDetails(null)} onTrailer={() => setTrailer(details.trailer_key!)}
+        <DetailsSheet card={details} onClose={() => setDetails(null)} onTrailer={() => setTrailer(details)}
           onAct={details === top ? act : undefined} />
       )}
       {match && <MatchModal match={match} onClose={() => setMatch(null)} onOpenMatches={() => { setMatch(null); onOpenMatches(); }} />}
-      {trailer && <TrailerModal youtubeKey={trailer} onClose={() => setTrailer(null)} />}
+      {trailer && <TrailerModal card={trailer} onClose={() => setTrailer(null)} />}
     </div>
   );
 }
@@ -302,17 +302,49 @@ function Stamp(props: { show: boolean; amount: number; className: string; childr
   );
 }
 
+const fmtRuntime = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`);
+const fmtDay = (d: string) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+function factsOf(c: Card, t: TitleInfo): [string, string][] {
+  const tv = c.media_type === "tv";
+  const rows: [string, string | null | undefined][] = [
+    [tv ? "First aired" : "Released", t.release_date && fmtDay(t.release_date)],
+    [tv ? "Episodes" : "Runtime", tv
+      ? [t.number_of_seasons && plural(t.number_of_seasons, "season"), t.number_of_episodes && plural(t.number_of_episodes, "episode"), t.runtime && `about ${fmtRuntime(t.runtime)} each`].filter(Boolean).join(", ")
+      : t.runtime ? fmtRuntime(t.runtime) : null],
+    ["Status", tv ? t.status : null],
+    [t.countries.length > 1 ? "Countries" : "Country", t.countries.join(", ")],
+    ["Original language", t.original_language],
+    ["Original title", t.original_title],
+    [t.people_role, t.people.join(", ")],
+    [tv ? "Network" : "Studio", t.companies.join(", ")],
+    ["Age rating", t.rating && `${t.rating.value} (${t.rating.country})`],
+  ];
+  return rows.filter((r): r is [string, string] => !!r[1]);
+}
+
 export function DetailsSheet({ card: c, onClose, onTrailer, onAct, footer }: {
   card: Card; onClose: () => void; onTrailer: () => void; onAct?: (a: Action) => void; footer?: React.ReactNode;
 }) {
   const library = c.jellyseerr_status ? LIBRARY_BADGE[c.jellyseerr_status] : undefined;
+  const [info, setInfo] = useState<TitleInfo | null>(null);
+  const [infoError, setInfoError] = useState(false);
+  useEffect(() => {
+    setInfo(null);
+    setInfoError(false);
+    api.title(c.media_type, c.tmdb_id).then(setInfo).catch(() => setInfoError(true));
+  }, [c.media_type, c.tmdb_id]);
+  const hasTrailer = !!c.trailer_key || !!info?.trailers.length;
+  const facts = info ? factsOf(c, info) : [];
+
   return (
-    <Sheet onClose={onClose}>
-      <div className="relative h-56 sm:h-64">
+    <Sheet onClose={onClose} className="sm:max-w-2xl">
+      <div className="relative h-56 sm:h-72">
         {c.backdrop_url ? <img src={c.backdrop_url} alt="" className="w-full h-full object-cover" /> : <Poster card={c} className="w-full h-full" />}
         <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/30 to-transparent" />
       </div>
-      <div className="px-6 pb-6 -mt-16 relative">
+      <div className="px-6 pb-7 -mt-16 relative">
         <div className="flex gap-4 items-end">
           <Poster card={c} className="w-24 aspect-[2/3] rounded-poster shadow-lift shrink-0" />
           <div className="min-w-0 pb-1">
@@ -321,7 +353,8 @@ export function DetailsSheet({ card: c, onClose, onTrailer, onAct, footer }: {
               <span>{typeLabel(c)}</span>
               {c.vote_average ? <span className="flex items-center gap-1 text-warn font-semibold"><Icon name="star" filled className="w-3.5 h-3.5" />{c.vote_average.toFixed(1)}</span> : null}
               {c.year && <span>{c.year}</span>}
-              {c.number_of_seasons ? <span>{c.number_of_seasons} season{c.number_of_seasons > 1 ? "s" : ""}</span> : null}
+              {info?.runtime && c.media_type === "movie" ? <span>{fmtRuntime(info.runtime)}</span> : null}
+              {info?.rating && <span className="px-1.5 border border-ink/30 rounded-[4px] text-xs font-semibold" title={`Age rating (${info.rating.country})`}>{info.rating.value}</span>}
             </div>
           </div>
         </div>
@@ -329,9 +362,10 @@ export function DetailsSheet({ card: c, onClose, onTrailer, onAct, footer }: {
           {library && <Badge status={library} />}
           {c.genres?.map((g) => <span key={g} className="px-2.5 py-0.5 rounded-full bg-high text-ink-2 text-xs font-semibold">{g}</span>)}
         </div>
-        {c.overview && <p className="mt-4 text-ink-2 leading-relaxed">{c.overview}</p>}
+        {info?.tagline && <p className="mt-4 italic text-ink">{info.tagline}</p>}
+        {c.overview && <p className={`${info?.tagline ? "mt-2" : "mt-4"} text-ink-2 leading-relaxed`}>{c.overview}</p>}
         <div className="flex flex-wrap gap-2 mt-6">
-          {c.trailer_key && <button onClick={onTrailer} className={btnGhost}><Icon name="play" className="w-4 h-4" /> Watch trailer</button>}
+          {hasTrailer && <button onClick={onTrailer} className={btnGhost}><Icon name="play" className="w-4 h-4" /> Watch trailer</button>}
           {onAct && (
             <>
               <button onClick={() => onAct("dislike")} className={btnGhost}><Icon name="x" className="w-4 h-4" /> Nope</button>
@@ -341,6 +375,43 @@ export function DetailsSheet({ card: c, onClose, onTrailer, onAct, footer }: {
           )}
           {footer}
         </div>
+
+        {!info && !infoError && <div className="mt-8 h-40 rounded-card shimmer" />}
+        {infoError && <p className="mt-8 text-sm text-ink-3">More details couldn't be loaded from TMDB right now.</p>}
+        {facts.length > 0 && (
+          <section className="mt-8">
+            <h3 className="font-display font-bold text-[24px] leading-none mb-3">About</h3>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">
+              {facts.map(([k, v]) => (
+                <div key={k} className="contents"><dt className="text-ink-3">{k}</dt><dd className="font-medium">{v}</dd></div>
+              ))}
+            </dl>
+          </section>
+        )}
+        {!!info?.cast.length && (
+          <section className="mt-8">
+            <h3 className="font-display font-bold text-[24px] leading-none mb-3">Cast</h3>
+            <ul className="flex gap-3 overflow-x-auto no-scrollbar -mx-6 px-6 pb-1">
+              {info.cast.map((p) => (
+                <li key={p.name + p.character} className="w-[84px] shrink-0">
+                  <div className="aspect-[2/3] rounded-poster overflow-hidden bg-raised grid place-items-center">
+                    {p.profile_url
+                      ? <img src={p.profile_url} alt="" loading="lazy" className="w-full h-full object-cover" />
+                      : <span className="font-display font-bold text-2xl text-ink-3">{p.name[0]}</span>}
+                  </div>
+                  <div className="text-xs font-semibold mt-1.5 leading-tight line-clamp-2">{p.name}</div>
+                  {p.character && <div className="text-[11px] text-ink-3 leading-tight line-clamp-2 mt-0.5">{p.character}</div>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {info && (
+          <div className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            {info.imdb_url && <a href={info.imdb_url} target="_blank" rel="noopener" className="text-ink-2 underline underline-offset-4 hover:text-ink">IMDb</a>}
+            <a href={info.tmdb_url} target="_blank" rel="noopener" className="text-ink-2 underline underline-offset-4 hover:text-ink">TMDB</a>
+          </div>
+        )}
       </div>
     </Sheet>
   );

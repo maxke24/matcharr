@@ -355,6 +355,30 @@ async def post_settings(body: SettingsIn, db: AsyncSession = Depends(get_db)):
     return await rec.save_settings(db, body.model_dump())
 
 
+# ---------- title details (details sheet) ----------
+
+_title_cache: dict[tuple[str, int], tuple[float, dict]] = {}
+TITLE_TTL = 6 * 3600
+
+
+@app.get("/api/title/{media_type}/{tmdb_id}")
+async def title_info(media_type: str, tmdb_id: int):
+    """Cast, countries, ratings, ranked trailers... fetched live from TMDB, cached in memory."""
+    if media_type not in ("movie", "tv"):
+        raise HTTPException(404, "Unknown media type")
+    hit = _title_cache.get((media_type, tmdb_id))
+    if hit and hit[0] > time.time():
+        return hit[1]
+    d = await tmdb.full_details(media_type, tmdb_id)
+    if d is None:
+        raise HTTPException(502, "Could not load details from TMDB")
+    info = tmdb.info_of(d, media_type)
+    if len(_title_cache) > 500:  # ponytail: crude bound, plenty for two people's browsing
+        _title_cache.clear()
+    _title_cache[(media_type, tmdb_id)] = (time.time() + TITLE_TTL, info)
+    return info
+
+
 @app.get("/api/filter-options")
 async def filter_options():
     langs, countries, gm, gt = await asyncio.gather(

@@ -27,7 +27,7 @@ export function Matches({ onDiscover }: { onDiscover: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<(typeof MFILTERS)[number][0]>("all");
   const [open, setOpen] = useState<MatchItem | null>(null);
-  const [trailer, setTrailer] = useState<string | null>(null);
+  const [trailer, setTrailer] = useState<Card | null>(null);
   const [retrying, setRetrying] = useState<number | null>(null);
 
   const load = () => api.matches().then(setItems).catch((e) => setError(e.message));
@@ -87,7 +87,7 @@ export function Matches({ onDiscover }: { onDiscover: () => void }) {
       {!shown.length && <p className="text-center text-ink-3 py-16">No {filter === "tv" ? "series" : "movies"} matched yet.</p>}
 
       {open && (
-        <DetailsSheet card={open.media} onClose={() => setOpen(null)} onTrailer={() => setTrailer(open.media.trailer_key!)}
+        <DetailsSheet card={open.media} onClose={() => setOpen(null)} onTrailer={() => setTrailer(open.media)}
           footer={
             <div className="w-full mt-2 p-4 rounded-card bg-raised text-sm flex items-center gap-3">
               <div className="flex-1">
@@ -105,7 +105,7 @@ export function Matches({ onDiscover }: { onDiscover: () => void }) {
             </div>
           } />
       )}
-      {trailer && <TrailerModal youtubeKey={trailer} onClose={() => setTrailer(null)} />}
+      {trailer && <TrailerModal card={trailer} onClose={() => setTrailer(null)} />}
     </div>
   );
 }
