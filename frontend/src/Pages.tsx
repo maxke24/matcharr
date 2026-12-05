@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Action, activeFilters, api, Card, FilterOptions, Health, MatchItem, Settings, Stats, User } from "./api";
+import { disablePush, enablePush, pushState, PushState } from "./push";
 import { DetailsSheet } from "./Deck";
 import { Avatar, Badge, btnGhost, btnPrimary, Empty, getThemePref, Icon, IconName, Poster, Segmented, setThemePref, ThemePref, toast, TrailerModal, typeLabel } from "./ui";
 
@@ -372,6 +373,8 @@ export function SettingsPage({ user, onLogout }: { user: User; onLogout: () => v
         </>
       )}
 
+      <PushSettings partner={user.id === 1 ? 2 : 1} />
+
       <Group title="Appearance">
         <div className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="flex-1">
@@ -491,6 +494,49 @@ function Picker({ label, hint, options, value, onChange }: {
         <datalist id={id}>{options?.filter((o) => !value.includes(o.code)).map((o) => <option key={o.code} value={o.name} />)}</datalist>
       </div>
     </div>
+  );
+}
+
+const PUSH_DESC: Record<PushState, string> = {
+  on: "This device gets a notification when your partner completes a match",
+  off: "Get a notification on this device when your partner completes a match",
+  denied: "Notifications are blocked for this site. Allow them in your browser's site settings, then come back",
+  install: "On iPhone and iPad, add Matcharr to your Home Screen first (Share, then Add to Home Screen) and open it from there",
+  unsupported: "This browser can't show notifications for websites",
+};
+
+function PushSettings({ partner }: { partner: number }) {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [partnerName, setPartnerName] = useState("your partner");
+  useEffect(() => {
+    pushState().then(setState).catch(() => setState("unsupported"));
+    api.users().then((us) => setPartnerName(us.find((u) => u.id === partner)?.name ?? "your partner")).catch(() => {});
+  }, [partner]);
+  if (!state) return null;
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      setState(state === "on" ? await disablePush() : await enablePush());
+    } catch (e) {
+      toast(`Couldn't turn on notifications: ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const test = () => api.pushTest().then(() => toast("Test notification sent")).catch((e) => toast((e as Error).message));
+  const usable = state === "on" || state === "off";
+  return (
+    <Group title="Notifications" action={state === "on" ? <button onClick={test} className="text-sm text-ink-2 underline underline-offset-4 hover:text-ink">Send a test</button> : undefined}>
+      {usable ? (
+        <Toggle label="Match notifications" desc={PUSH_DESC[state].replace("your partner", partnerName)} on={state === "on"} set={() => !busy && toggle()} />
+      ) : (
+        <div className="p-4">
+          <div className="font-semibold">Match notifications</div>
+          <div className="text-sm text-ink-2">{PUSH_DESC[state]}</div>
+        </div>
+      )}
+    </Group>
   );
 }
 

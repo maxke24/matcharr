@@ -21,6 +21,7 @@ const PATHS = {
   check: <path d="M20 6 9 17l-5-5" />,
   chevron: <path d="m9 18 6-6-6-6" />,
   clock: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>),
+  bell: (<><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></>),
 };
 export type IconName = keyof typeof PATHS;
 

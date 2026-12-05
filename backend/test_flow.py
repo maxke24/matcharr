@@ -85,10 +85,14 @@ async def jf_auth(user, pw):
 jellyfin.authenticate = jf_auth
 
 from backend.services import notify
-pushes = []
-async def fake_push(*args):
-    pushes.append(args)
-notify.match = fake_push
+pushes = []          # (user_id, payload) actually handed to the push service
+push_status = {}     # endpoint -> HTTP status the fake push service answers with
+
+
+def fake_send(sub, payload):
+    pushes.append((sub.user_id, payload))
+    return push_status.get(sub.endpoint)
+notify._send = fake_send
 
 with TestClient(app) as c:
     def as_user(name):
@@ -114,6 +118,13 @@ with TestClient(app) as c:
 
     t = deck[0]["tmdb_id"]
     assert c.post("/api/swipe", json={"user_id": 1, "tmdb_id": t, "media_type": "movie", "action": "like"}).json() == {"matched": False}
+    # alex turns on notifications on two devices; one of them has since been uninstalled
+    assert len(c.get("/api/push/key").json()["public_key"]) == 87, "raw P-256 point, base64url"
+    assert notify.vapid().sign({"sub": notify.VAPID_SUBJECT, "aud": "https://fcm.googleapis.com"})["Authorization"].startswith("vapid t=")
+    for ep in ("https://push.example/a", "https://push.example/gone"):
+        assert c.post("/api/push/subscribe", json={"endpoint": ep, "keys": {"p256dh": "k", "auth": "a"}}).json() == {"ok": True}
+    assert c.post("/api/push/subscribe", json={"endpoint": "http://insecure", "keys": {"p256dh": "k", "auth": "a"}}).status_code == 422
+    push_status["https://push.example/gone"] = 410
     as_user("sam")
     deck2 = c.get("/api/deck", params={"user_id": 2}).json()
     assert any(d["tmdb_id"] == t for d in deck2), "partner-liked item should be in deck"
@@ -124,13 +135,31 @@ with TestClient(app) as c:
     ms = c.get("/api/matches").json()
     assert len(ms) == 1 and ms[0]["display_status"] == "Requested"
     assert c.get("/api/matches/unseen").json() == [], "the one who completed the match saw it already"
-    assert pushes and pushes[0][0] == 1 and pushes[0][1].lower() == "sam", pushes
+    import time as _t
+    for _ in range(50):  # the push is fire-and-forget
+        if len(pushes) >= 2: break
+        _t.sleep(0.05)
+    assert [p[0] for p in pushes] == [1, 1] and pushes[0][1]["body"].lower().startswith("sam said yes"), pushes
+    from backend.database import SessionLocal
+    from backend.models import PushSubscription
+    from sqlalchemy import select
+    import asyncio as _a
+    async def _eps():
+        async with SessionLocal() as db:
+            return [s.endpoint for s in (await db.scalars(select(PushSubscription))).all()]
+    for _ in range(50):
+        if _a.run(_eps()) == ["https://push.example/a"]: break
+        _t.sleep(0.05)
+    assert _a.run(_eps()) == ["https://push.example/a"], "410 Gone subscription is dropped"
+    assert c.post("/api/push/test").status_code == 502, "sam has no devices"
 
     as_user("alex")
     unseen = c.get("/api/matches/unseen").json()
     assert [m["media"]["tmdb_id"] for m in unseen] == [t], "partner gets the match on next visit"
     assert c.post(f"/api/matches/{unseen[0]['id']}/seen").json() == {"ok": True}
     assert c.get("/api/matches/unseen").json() == []
+    assert c.post("/api/push/test").json() == {"sent": 1}
+    assert c.post("/api/push/unsubscribe", json={"endpoint": "https://push.example/a"}).json() == {"ok": True}
     as_user("sam")
     assert c.get("/api/matches/unseen").json() == [], "marking seen for one partner keeps the other's state"
     as_user("alex")

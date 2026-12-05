@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { enablePush, pushState, PushState } from "./push";
 import { Action, activeFilters, api, Card, MatchItem, TitleInfo, User } from "./api";
 import { Badge, btnGhost, btnLike, btnPrimary, Empty, Icon, IconName, personVar, Poster, Segmented, Sheet, toast, TrailerModal, typeLabel } from "./ui";
 
@@ -418,6 +419,18 @@ export function DetailsSheet({ card: c, onClose, onTrailer, onAct, footer }: {
 }
 
 // The one orchestrated moment: both partners' strokes slide in and meet, then the sentence.
+/** Offered on the match screen, the moment notifications are obviously useful. Hidden once decided. */
+function PushNudge() {
+  const [state, setState] = useState<PushState | null>(null);
+  useEffect(() => { pushState().then(setState).catch(() => {}); }, []);
+  if (state !== "off" || Notification.permission !== "default") return null;
+  const on = () => enablePush().then((s) => { setState(s); if (s === "on") toast("You'll get a notification for new matches"); })
+    .catch((e) => toast(`Couldn't turn on notifications: ${(e as Error).message}`));
+  return (
+    <button onClick={on} className={`${btnGhost} border-transparent`}><Icon name="bell" className="w-4 h-4" /> Notify me about new matches</button>
+  );
+}
+
 export function MatchModal({ match, onClose, onOpenMatches, more = 0 }: { match: MatchItem; onClose: () => void; onOpenMatches: () => void; more?: number }) {
   const ok = match.jellyseerr_requested;
   const [users, setUsers] = useState<User[] | null>(null);
@@ -447,6 +460,7 @@ export function MatchModal({ match, onClose, onOpenMatches, more = 0 }: { match:
             <div className="mt-8 flex flex-wrap gap-3" onClick={(e) => e.stopPropagation()}>
               <button onClick={onClose} className={btnPrimary}>{more > 0 ? `Next match (${more} more)` : "Keep swiping"}</button>
               <button onClick={onOpenMatches} className={btnGhost}>See all matches</button>
+              <PushNudge />
             </div>
           </div>
           <Poster card={match.media} className="hidden sm:block w-48 aspect-[2/3] rounded-poster shadow-lift animate-[rise_.5s_.35s_ease-out_both]" />

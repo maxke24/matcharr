@@ -14,8 +14,8 @@ from sqlalchemy.exc import IntegrityError
 
 from backend import database as cfg
 from backend.database import AsyncSession, SessionLocal, engine, get_db
-from backend.models import Base, MediaCache, Match, Swipe, TasteWeight, User
-from backend.schemas import LoginIn, OnboardIn, SettingsIn, SwipeIn
+from backend.models import Base, MediaCache, Match, PushSubscription, Swipe, TasteWeight, User
+from backend.schemas import LoginIn, OnboardIn, PushSubIn, PushUnsubIn, SettingsIn, SwipeIn
 from backend.services import jellyfin, jellyseerr, notify, recommender as rec, tmdb
 
 logging.basicConfig(level=logging.INFO)
@@ -282,7 +282,7 @@ async def swipe(request: Request, body: SwipeIn, db: AsyncSession = Depends(get_
             await request_match(db, match, await rec.get_settings(db))
             await db.commit()
             notify.match_later(rec.partner_of(body.user_id), USERS[body.user_id][0], media.title,
-                               tmdb.poster_url(media.poster_path))
+                               tmdb.poster_url(media.poster_path), match.id)
     mark_seen(match, body.user_id)
     await db.commit()
     await db.refresh(match)
@@ -350,6 +350,41 @@ async def retry(match_id: int, db: AsyncSession = Depends(get_db)):
     await request_match(db, m, await rec.get_settings(db), manual=True)
     await db.commit()
     return match_out(m, await db.get(MediaCache, (m.tmdb_id, m.media_type)))
+
+
+# ---------- push notifications ----------
+
+@app.get("/api/push/key")
+async def push_key():
+    return {"public_key": notify.public_key()}
+
+
+@app.post("/api/push/subscribe")
+async def push_subscribe(body: PushSubIn, request: Request, db: AsyncSession = Depends(get_db)):
+    sub = await db.scalar(select(PushSubscription).where(PushSubscription.endpoint == body.endpoint))
+    if sub is None:
+        sub = PushSubscription(endpoint=body.endpoint)
+        db.add(sub)
+    sub.user_id, sub.p256dh, sub.auth = request.state.uid, body.keys.p256dh, body.keys.auth
+    await db.commit()
+    return {"ok": True}
+
+
+@app.post("/api/push/unsubscribe")
+async def push_unsubscribe(body: PushUnsubIn, request: Request, db: AsyncSession = Depends(get_db)):
+    await db.execute(delete(PushSubscription).where(PushSubscription.endpoint == body.endpoint,
+                                                    PushSubscription.user_id == request.state.uid))
+    await db.commit()
+    return {"ok": True}
+
+
+@app.post("/api/push/test")
+async def push_test(request: Request):
+    sent = await notify.send(request.state.uid, {"title": "Matcharr", "body": "Notifications are on. You'll hear about new matches here.",
+                                                 "url": "/#settings", "tag": "test"})
+    if not sent:
+        raise HTTPException(502, "Couldn't reach this device's push service")
+    return {"sent": sent}
 
 
 # ---------- profile / settings ----------

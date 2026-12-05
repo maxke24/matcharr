@@ -3,6 +3,22 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 MediaType = Literal["movie", "tv"]
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+class PushSubIn(BaseModel):
+    endpoint: str = Field(pattern=r"^https://", max_length=1000)
+    keys: PushKeys
+
+
+class PushUnsubIn(BaseModel):
+    endpoint: str = Field(max_length=1000)
+
+
 Action = Literal["like", "superlike", "dislike", "skip", "maybe"]  # maybe = "skip for now", returns after MAYBE_RETURN
 
 

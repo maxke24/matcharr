@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, MatchItem, User } from "./api";
 import Deck, { MatchModal } from "./Deck";
+import { syncPush } from "./push";
 import { Matches, SettingsPage, Taste } from "./Pages";
 import { applyTheme, Avatar, btnPrimary, Icon, IconName, Logo, slot, Toaster } from "./ui";
 
@@ -42,6 +43,7 @@ export default function App() {
   // --me / --partner: the signed-in partner's colour slot and the other one's
   useEffect(() => {
     if (!user) return;
+    syncPush();
     const root = document.documentElement.style;
     root.setProperty("--me", `var(${slot(user.id)})`);
     root.setProperty("--partner", `var(${slot(user.id === 1 ? 2 : 1)})`);
