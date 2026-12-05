@@ -269,7 +269,7 @@ function SwipeCard(props: {
       </div>
 
       <div className="absolute inset-x-0 bottom-0 p-5 pt-32 bg-gradient-to-t from-night via-night/80 to-transparent">
-        <h2 className="font-display font-extrabold text-[44px] leading-[.92] [text-wrap:balance]">{c.title}</h2>
+        <h2 className={`font-display font-extrabold leading-[.92] [text-wrap:balance] ${c.title.length > 32 ? "text-[32px]" : c.title.length > 18 ? "text-[38px]" : "text-[44px]"}`}>{c.title}</h2>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-sm text-paper/80">
           {c.vote_average ? <span className="flex items-center gap-1 text-[#fbb315] font-semibold"><Icon name="star" filled className="w-3.5 h-3.5" />{c.vote_average.toFixed(1)}</span> : null}
           {c.year && <span>{c.year}</span>}
@@ -365,7 +365,8 @@ function MatchModal({ match, onClose, onOpenMatches }: { match: MatchItem; onClo
         <div className="grid sm:grid-cols-[1fr_auto] gap-8 sm:gap-12 items-end">
           <div className="animate-[rise_.5s_.45s_ease-out_both]">
             <p className="font-display font-extrabold text-2xl leading-none text-ink-2">It's a match</p>
-            <h2 className="font-display font-light text-[clamp(44px,7vw,92px)] leading-none mt-3 [text-wrap:balance]">
+            {/* long titles step the headline down so it stays a few lines tall (same rule as whowatched) */}
+            <h2 className={`font-display font-light leading-none mt-3 [text-wrap:balance] ${match.media.title.length > 30 ? "text-[clamp(34px,4.6vw,60px)]" : match.media.title.length > 16 ? "text-[clamp(40px,5.8vw,76px)]" : "text-[clamp(44px,7vw,92px)]"}`}>
               {users === null ? <b className="font-extrabold">You both</b> : b ? <>{name(a)} and {name(b)} both</> : <b className="font-extrabold">You both</b>} said yes to <b className="font-extrabold">{match.media.title}</b>.
             </h2>
             <div className="mt-5 flex flex-wrap items-center gap-2 text-ink-2">
