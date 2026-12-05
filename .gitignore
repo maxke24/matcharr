@@ -1,0 +1,7 @@
+node_modules/
+frontend/dist/
+data/
+.env
+__pycache__/
+docker-compose.override.yml
+.venv/

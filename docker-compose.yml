@@ -1,0 +1,19 @@
+services:
+  matcharr:
+    image: ghcr.io/maxke24/matcharr:latest
+    build: .  # `docker compose up -d --build` builds from source instead of pulling
+    container_name: matcharr
+    restart: unless-stopped
+    ports:
+      - "8085:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    # Reaching Jellyfin/Jellyseerr by container name? Join their Docker network:
+    # networks:
+    #   - default
+    #   - media_network
+# networks:
+#   media_network:
+#     external: true
