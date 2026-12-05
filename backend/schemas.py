@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 MediaType = Literal["movie", "tv"]
-Action = Literal["like", "superlike", "dislike", "skip"]
+Action = Literal["like", "superlike", "dislike", "skip", "maybe"]  # maybe = "skip for now", returns after MAYBE_RETURN
 
 
 class MediaRef(BaseModel):

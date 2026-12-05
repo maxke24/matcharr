@@ -338,7 +338,7 @@ async def stats(user_id: int, request: Request, db: AsyncSession = Depends(get_d
         "top_genres": await top("genre", 8),
         "top_keywords": await top("keyword", 12),
         "seeds": [{"tmdb_id": s["id"], "media_type": s["name"].split(":", 1)[0], "title": s["name"].split(":", 1)[-1]} for s in seeds],
-        "counts": {a: counts.get(a, 0) for a in ("like", "superlike", "dislike", "skip")},
+        "counts": {a: counts.get(a, 0) for a in ("like", "superlike", "dislike", "skip", "maybe")},
         "recent": [{"action": s.action, "created_at": s.created_at.isoformat() if s.created_at else None,
                     **(rec.to_card(m) if m else {"tmdb_id": s.tmdb_id, "media_type": s.media_type, "title": "Unknown"})}
                    for s, m in recent],

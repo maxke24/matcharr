@@ -13,7 +13,9 @@ from backend.services import jellyseerr, tmdb
 
 POSITIVE = ("like", "superlike")
 # action -> (genre delta, top-5 keyword delta)
-SWIPE_DELTAS = {"superlike": (2.5, 1.5), "like": (1.0, 0.75), "dislike": (-1.2, -1.0), "skip": (0.0, 0.0)}
+SWIPE_DELTAS = {"superlike": (2.5, 1.5), "like": (1.0, 0.75), "dislike": (-1.2, -1.0), "skip": (0.0, 0.0), "maybe": (0.0, 0.0)}
+# "Skip for now": the title leaves your deck without affecting your taste, and comes back after this long
+MAYBE_RETURN = timedelta(days=3)
 SEED_DELTAS = {"like": (3.0, 2.0), "dislike": (-3.0, -2.0)}
 LOW_WATER = 20
 STATUS_MAX_AGE = timedelta(hours=6)
@@ -306,7 +308,10 @@ async def replenish(db: AsyncSession, user_ids: tuple[int, int], media_type: str
 
 async def _candidates(db: AsyncSession, user_id: int, media_type: str, settings: dict) -> list[MediaCache]:
     partner = partner_of(user_id)
-    seen = select(Swipe.tmdb_id, Swipe.media_type).where(Swipe.user_id == user_id)
+    # every swipe hides the title, except a "skip for now" (maybe) once MAYBE_RETURN has passed
+    seen = select(Swipe.tmdb_id, Swipe.media_type).where(
+        Swipe.user_id == user_id,
+        (Swipe.action != "maybe") | (Swipe.created_at > datetime.utcnow() - MAYBE_RETURN))
     seen_keys = {(t, m) for t, m in (await db.execute(seen)).all()}
     if settings["hide_partner_dislikes"]:
         pd = select(Swipe.tmdb_id, Swipe.media_type).where(Swipe.user_id == partner, Swipe.action == "dislike")

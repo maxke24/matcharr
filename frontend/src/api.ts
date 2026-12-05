@@ -1,5 +1,6 @@
 export type MediaType = "movie" | "tv";
-export type Action = "like" | "superlike" | "dislike" | "skip";
+// maybe = "skip for now": leaves the deck without affecting taste, comes back after a few days
+export type Action = "like" | "superlike" | "dislike" | "skip" | "maybe";
 
 export interface Card {
   tmdb_id: number;

@@ -3,6 +3,7 @@
 Tinder for your watchlist. A self-hosted web app (installable PWA) for two partners to swipe on movies & TV shows. When you both like the same title it's a **Match** — and it's requested on **Jellyseerr** automatically (→ Sonarr/Radarr).
 
 - Swipe right = Like, left = Nope, up = Super-Like, down = Seen, ↺ = Undo (arrow keys / `Z` on desktop)
+- Not sure yet? **Skip for now** (clock button / `S`) takes a title out of your deck without affecting your taste profile; it comes back after 3 days
 - Joint recommendation engine (TMDB) learns from both partners' swipes and seed favorites
 - Deck filters: release year, minimum rating, original language, country of origin, hidden genres
 - Library-aware: titles already Available/Processing in Jellyseerr are hidden (toggle in Settings)

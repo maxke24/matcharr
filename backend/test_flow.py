@@ -1,6 +1,7 @@
 """End-to-end self-check with TMDB/Jellyseerr stubbed. Run: python -m backend.test_flow"""
 import os
 import tempfile
+from datetime import timedelta
 
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{tempfile.mkdtemp()}/t.db"
 os.environ["JELLYSEERR_URL"], os.environ["JELLYSEERR_API_KEY"] = "http://js", "k"
@@ -104,6 +105,17 @@ with TestClient(app) as c:
     c.post("/api/swipe", json={"user_id": 1, "tmdb_id": 120, "media_type": "movie", "action": "superlike"})
     assert c.post("/api/swipe/undo", params={"user_id": 1}).json()["undone"] == "superlike"
     assert c.get("/api/profile/1/stats").json()["top_genres"] == w_before, "undo must roll back weights"
+
+    # "skip for now": hidden from the deck, no taste change, back once MAYBE_RETURN has passed
+    from backend.services import recommender as rec
+    m_id = next(d["tmdb_id"] for d in c.get("/api/deck", params={"user_id": 1, "limit": 50, "media_type": "movie"}).json())
+    assert c.post("/api/swipe", json={"user_id": 1, "tmdb_id": m_id, "media_type": "movie", "action": "maybe"}).json() == {"matched": False}
+    assert c.get("/api/profile/1/stats").json()["top_genres"] == w_before, "maybe must not change taste"
+    ids = lambda: {(d["tmdb_id"], d["media_type"]) for d in c.get("/api/deck", params={"user_id": 1, "limit": 50, "media_type": "movie"}).json()}
+    assert (m_id, "movie") not in ids(), "maybe hides the title for now"
+    rec.MAYBE_RETURN = timedelta(seconds=-60)  # as if the wait is over
+    assert (m_id, "movie") in ids(), "maybe title comes back"
+    rec.MAYBE_RETURN = timedelta(days=3)
 
     c.post("/api/settings", json={"auto_request_enabled": False, "tv_request_mode": "first_season"})
     s = c.get("/api/settings").json()

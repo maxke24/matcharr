@@ -6,8 +6,11 @@ const FILTERS = [["all", "All"], ["movie", "Movies"], ["tv", "Series"]] as const
 type Filter = (typeof FILTERS)[number][0];
 const THRESHOLD = 100;
 const LIBRARY_BADGE: Record<number, string> = { 2: "Requested", 3: "Processing", 4: "Partially Available", 5: "Available" };
-const KEYS: Record<string, Action> = { ArrowLeft: "dislike", ArrowRight: "like", ArrowUp: "superlike", ArrowDown: "skip" };
+const KEYS: Record<string, Action> = { ArrowLeft: "dislike", ArrowRight: "like", ArrowUp: "superlike", ArrowDown: "skip", s: "maybe", S: "maybe" };
+let toldMaybe = false; // explain "skip for now" once per session
 const key = (c: Card) => `${c.media_type}${c.tmdb_id}`;
+
+type Fly = { x: number; y: number; away?: boolean };
 
 export default function Deck({ userId, onMatch, onOpenMatches, onOpenFilters }: {
   userId: number; onMatch: () => void; onOpenMatches: () => void; onOpenFilters: () => void;
@@ -19,7 +22,7 @@ export default function Deck({ userId, onMatch, onOpenMatches, onOpenFilters }: 
   const [match, setMatch] = useState<MatchItem | null>(null);
   const [trailer, setTrailer] = useState<string | null>(null);
   const [details, setDetails] = useState<Card | null>(null);
-  const [fly, setFly] = useState<{ x: number; y: number } | null>(null);
+  const [fly, setFly] = useState<Fly | null>(null);
   const fetching = useRef(false);
   const [nFilters, setNFilters] = useState(0);
   useEffect(() => {
@@ -63,8 +66,13 @@ export default function Deck({ userId, onMatch, onOpenMatches, onOpenFilters }: 
     const top = cards[0];
     if (!top || fly) return;
     navigator.vibrate?.(action === "superlike" ? [10, 40, 10] : 8);
-    const dir = { like: [1, 0], dislike: [-1, 0], superlike: [0, -1], skip: [0, 1] }[action];
-    setFly({ x: dir[0] * 700, y: dir[1] * 900 });
+    if (action === "maybe") {
+      setFly({ x: 0, y: 0, away: true }); // sinks back instead of flying off: it will return
+      if (!toldMaybe) { toldMaybe = true; toast(`Skipped “${top.title}” for now. It comes back in a few days.`); }
+    } else {
+      const dir = { like: [1, 0], dislike: [-1, 0], superlike: [0, -1], skip: [0, 1] }[action];
+      setFly({ x: dir[0] * 700, y: dir[1] * 900 });
+    }
     setDetails(null);
     setTimeout(() => {
       setCards((c) => c.slice(1));
@@ -154,15 +162,17 @@ export default function Deck({ userId, onMatch, onOpenMatches, onOpenFilters }: 
         </div>
       </div>
 
-      <div className="flex items-center justify-center gap-3 sm:gap-4 pt-4 pb-4">
+      {/* centre trio = no / not sure yet / yes */}
+      <div className="flex items-center justify-center gap-2 sm:gap-4 pt-4 pb-4">
         <RoundBtn label="Undo (Z)" icon="undo" onClick={undo} size="sm" tone="quiet" />
         <RoundBtn label="Nope (←)" icon="x" onClick={() => act("dislike")} size="lg" tone="plain" />
-        <RoundBtn label="Super-like (↑)" icon="star" onClick={() => act("superlike")} size="md" tone="outline" filled />
+        <RoundBtn label="Skip for now: not sure yet, it comes back in a few days (S)" icon="clock" onClick={() => act("maybe")} size="md" tone="plain" />
         <RoundBtn label="Like (→)" icon="heart" onClick={() => act("like")} size="lg" tone="me" filled />
-        <RoundBtn label="Seen it, skip (↓)" icon="eye" onClick={() => act("skip")} size="sm" tone="quiet" />
+        <RoundBtn label="Super-like (↑)" icon="star" onClick={() => act("superlike")} size="sm" tone="outline" filled />
+        <RoundBtn label="Seen it already (↓)" icon="eye" onClick={() => act("skip")} size="sm" tone="quiet" />
       </div>
       <div className="hidden md:flex justify-center gap-4 pb-5 text-xs text-ink-3">
-        {[["←", "Nope"], ["→", "Like"], ["↑", "Super-like"], ["↓", "Seen it"], ["Z", "Undo"], ["Space", "Details"]].map(([k, l]) => (
+        {[["←", "Nope"], ["S", "Skip for now"], ["→", "Like"], ["↑", "Super-like"], ["↓", "Seen it"], ["Z", "Undo"], ["Space", "Details"]].map(([k, l]) => (
           <span key={k}><kbd className="px-1.5 py-px rounded-[5px] border border-ink/20 bg-raised text-ink-3 font-sans font-semibold text-[11px]">{k}</kbd> {l}</span>
         ))}
       </div>
@@ -196,7 +206,7 @@ function RoundBtn(props: { label: string; icon: IconName; onClick: () => void; s
 }
 
 function SwipeCard(props: {
-  card: Card; isTop: boolean; depth: number; fly: { x: number; y: number } | null;
+  card: Card; isTop: boolean; depth: number; fly: Fly | null;
   onSwipe: (a: Action) => void; onDetails: () => void; onTrailer: () => void;
 }) {
   const { card: c, isTop, depth, fly } = props;
@@ -229,7 +239,9 @@ function SwipeCard(props: {
   const x = fly?.x ?? drag.x;
   const y = fly?.y ?? drag.y;
   const vertical = Math.abs(y) > Math.abs(x);
-  const style: React.CSSProperties = isTop
+  const style: React.CSSProperties = isTop && fly?.away
+    ? { transform: "translateY(24px) scale(.9)", opacity: 0, transition: "transform .28s ease-in, opacity .28s ease-in" }
+    : isTop
     ? { transform: `translate(${x}px, ${y}px) rotate(${x / 16}deg)`, transition: drag.active ? "none" : "transform .3s cubic-bezier(.2,.8,.3,1)" }
     : { transform: `scale(${1 - depth * 0.05}) translateY(${depth * 14}px)`, transition: "transform .3s", filter: `brightness(${1 - depth * 0.25})` };
   const library = c.jellyseerr_status ? LIBRARY_BADGE[c.jellyseerr_status] : undefined;
@@ -323,6 +335,7 @@ export function DetailsSheet({ card: c, onClose, onTrailer, onAct, footer }: {
           {onAct && (
             <>
               <button onClick={() => onAct("dislike")} className={btnGhost}><Icon name="x" className="w-4 h-4" /> Nope</button>
+              <button onClick={() => onAct("maybe")} className={btnGhost}><Icon name="clock" className="w-4 h-4" /> Skip for now</button>
               <button onClick={() => onAct("like")} className={btnLike}><Icon name="heart" filled className="w-4 h-4" /> Like</button>
             </>
           )}

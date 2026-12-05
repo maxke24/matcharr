@@ -119,6 +119,7 @@ const ACTION_META: Record<Action, { icon: IconName; label: string; color: string
   like: { icon: "heart", label: "likes", color: "text-me" },
   superlike: { icon: "star", label: "super-likes", color: "text-me" },
   dislike: { icon: "x", label: "nopes", color: "text-ink" },
+  maybe: { icon: "clock", label: "for later", color: "text-ink-2" },
   skip: { icon: "eye", label: "seen it", color: "text-ink-2" },
 };
 
@@ -242,9 +243,9 @@ export function Taste({ userId, onboarding, onDone }: { userId: number; onboardi
         {stats && (
           <aside className="space-y-4">
             {/* figures row, as on the whowatched overview: no boxes, divided by rules */}
-            <div className="grid grid-cols-4 pb-2">
+            <div className="grid grid-cols-3 gap-y-5 pb-2">
               {(Object.keys(ACTION_META) as Action[]).map((a) => (
-                <div key={a} className="px-3 first:pl-0 border-l first:border-l-0 border-ink/20">
+                <div key={a} className="px-4 border-l border-ink/20 [&:nth-child(3n+1)]:pl-0 [&:nth-child(3n+1)]:border-l-0">
                   <div className="font-display font-extrabold text-[38px] leading-none tabular-nums">{stats.counts[a] ?? 0}</div>
                   <div className="flex items-center gap-1 text-[12.5px] text-ink-2 mt-1 whitespace-nowrap">
                     <Icon name={ACTION_META[a].icon} filled={a === "like" || a === "superlike"} className={`w-3.5 h-3.5 ${ACTION_META[a].color}`} />{ACTION_META[a].label}
