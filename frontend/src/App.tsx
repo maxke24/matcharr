@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, User } from "./api";
 import Deck from "./Deck";
 import { Matches, SettingsPage, Taste } from "./Pages";
-import { Avatar, btnPrimary, Icon, IconName, Logo, Toaster } from "./ui";
+import { applyTheme, Avatar, btnPrimary, Icon, IconName, Logo, slot, Toaster } from "./ui";
 
 type Tab = "deck" | "matches" | "taste" | "settings";
 const TABS: [Tab, IconName, string][] = [
@@ -24,6 +24,10 @@ export default function App() {
 
   const refreshUser = () => api.me().then(setUser).catch(() => setUser(null));
   useEffect(() => {
+    applyTheme();
+    const mq = matchMedia("(prefers-color-scheme: light)");
+    const onScheme = () => applyTheme();
+    mq.addEventListener("change", onScheme);
     refreshUser();
     const onLogout = () => setUser(null);
     const onHash = () => setTabState(readHash());
@@ -32,13 +36,21 @@ export default function App() {
     return () => {
       window.removeEventListener("matcharr:logout", onLogout);
       window.removeEventListener("hashchange", onHash);
+      mq.removeEventListener("change", onScheme);
     };
   }, []);
+  // --me / --partner: the signed-in partner's colour slot and the other one's
+  useEffect(() => {
+    if (!user) return;
+    const root = document.documentElement.style;
+    root.setProperty("--me", `var(${slot(user.id)})`);
+    root.setProperty("--partner", `var(${slot(user.id === 1 ? 2 : 1)})`);
+  }, [user]);
 
   if (user === undefined)
     return (
       <div className="h-full grid place-items-center">
-        <Logo className="text-3xl animate-pulse" />
+        <Logo className="text-4xl" />
       </div>
     );
   if (user === null)
@@ -56,29 +68,29 @@ export default function App() {
   const onboarding = !user.onboarded;
 
   return (
-    <div className="h-full flex text-zinc-100">
-      {/* Desktop sidebar */}
-      <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-white/5 bg-zinc-950/60 p-5">
-        <Logo className="text-2xl px-2" />
-        <nav className="mt-10 space-y-1">
+    <div className="h-full flex">
+      {/* Desktop sidebar: same structure as "Who watched what" */}
+      <aside className="hidden md:flex w-[244px] shrink-0 flex-col gap-1 bg-surface border-r border-ink/10 px-3.5 py-[18px]">
+        <a href="#deck" className="px-2.5 pt-0.5 pb-6 no-underline"><Logo className="text-[25px]" /></a>
+        <nav className="flex flex-col gap-0.5">
           {TABS.map(([k, icon, label]) => (
             <button key={k} onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold transition ${tab === k ? "bg-white/10 text-white" : "text-zinc-400 hover:text-white hover:bg-white/5"}`}>
-              <Icon name={icon} filled={tab === k && icon === "heart"} className={`w-5 h-5 ${tab === k ? "text-rose-400" : ""}`} />
+              className={`w-full flex items-center gap-[11px] px-2.5 py-2 rounded-ctl font-medium transition-colors ${tab === k ? "bg-ink/[.09] text-ink" : "text-ink-2 hover:text-ink hover:bg-raised"}`}>
+              <Icon name={icon} className="w-[18px] h-[18px]" />
               <span className="flex-1 text-left">{label}</span>
               {k === "matches" && user.match_count > 0 && (
-                <span className="px-2 rounded-full bg-rose-500 text-white text-xs font-bold">{user.match_count}</span>
+                <span className="text-xs tabular-nums text-ink-2">{user.match_count}</span>
               )}
             </button>
           ))}
         </nav>
-        <div className="mt-auto flex items-center gap-3 p-3 rounded-2xl glass">
-          <Avatar u={user} />
+        <div className="mt-auto flex items-center gap-3 px-2.5 py-2">
+          <Avatar u={user} className="w-8 h-8 text-sm" />
           <div className="flex-1 min-w-0">
             <div className="font-semibold truncate">{user.name}</div>
-            <div className="text-xs text-zinc-400">{user.swipe_count} swipes · {user.match_count} matches</div>
+            <div className="text-xs text-ink-3">{user.swipe_count} swipes</div>
           </div>
-          <button onClick={logout} title="Log out" aria-label="Log out" className="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10">
+          <button onClick={logout} title="Log out" aria-label="Log out" className="w-8 h-8 grid place-items-center rounded-ctl border border-ink/10 text-ink-2 hover:text-ink hover:border-ink/20">
             <Icon name="logout" className="w-4 h-4" />
           </button>
         </div>
@@ -86,8 +98,8 @@ export default function App() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Mobile header */}
-        <header className="md:hidden flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2">
-          <Logo />
+        <header className="md:hidden flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+0.6rem)] pb-2">
+          <Logo className="text-[22px]" />
           <button onClick={() => setTab("settings")} aria-label="Account"><Avatar u={user} className="w-8 h-8 text-sm" /></button>
         </header>
 
@@ -101,17 +113,15 @@ export default function App() {
           {tab === "settings" && <SettingsPage user={user} onLogout={logout} />}
         </main>
 
-        {/* Mobile tab bar */}
-        <nav className="md:hidden flex px-2 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+0.4rem)] border-t border-white/5 bg-zinc-950/80 backdrop-blur-xl">
+        {/* Mobile tab bar: same as "Who watched what" */}
+        <nav className="md:hidden flex px-1.5 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+0.4rem)] border-t border-ink/10 bg-surface/90 backdrop-blur-[14px]">
           {TABS.map(([k, icon, label]) => (
             <button key={k} onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined}
-              className={`relative flex-1 py-1 flex flex-col items-center gap-0.5 text-[11px] font-semibold transition ${tab === k ? "text-white" : "text-zinc-500"}`}>
-              <span className={`grid place-items-center w-12 h-7 rounded-full transition ${tab === k ? "bg-rose-500/15 text-rose-400" : ""}`}>
-                <Icon name={icon} filled={tab === k && icon === "heart"} className="w-5 h-5" />
-              </span>
+              className={`relative flex-1 py-1.5 flex flex-col items-center gap-0.5 text-[10.5px] font-medium ${tab === k ? "text-ink" : "text-ink-3"}`}>
+              <Icon name={icon} className="w-[22px] h-[22px]" />
               {label}
               {k === "matches" && user.match_count > 0 && (
-                <span className="absolute top-0 left-1/2 ml-2 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold grid place-items-center">
+                <span className="absolute top-0 left-1/2 ml-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-ink text-den text-[10px] font-bold grid place-items-center tabular-nums">
                   {user.match_count}
                 </span>
               )}
@@ -143,26 +153,25 @@ function Login({ onLogin }: { onLogin: (u: User) => void }) {
     }
   };
 
-  const input = "w-full px-4 py-3.5 rounded-2xl bg-white/5 border border-white/10 outline-none placeholder:text-zinc-500 focus:border-rose-400 focus:bg-white/10 transition";
+  const input = "w-full px-3.5 py-3 rounded-ctl bg-surface border border-ink/20 outline-none placeholder:text-ink-3 focus:border-ink transition-colors";
   return (
-    <div className="relative h-full overflow-hidden flex items-center justify-center p-6">
-      <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-rose-600/30 blur-3xl animate-[float_14s_ease-in-out_infinite]" />
-      <div className="absolute -bottom-40 -right-24 w-[28rem] h-[28rem] rounded-full bg-fuchsia-700/25 blur-3xl animate-[float_18s_ease-in-out_infinite_reverse]" />
-      <div className="relative w-full max-w-sm animate-[rise_.5s_ease-out]">
-        <div className="flex flex-col items-center text-center mb-8">
-          <Logo className="text-4xl" />
-          <p className="text-zinc-400 mt-3">Swipe together. Watch what you <span className="text-white font-semibold">both</span> love.</p>
-        </div>
-        <form onSubmit={submit} className="p-6 rounded-3xl glass shadow-2xl space-y-3">
-          <label className="block text-xs font-semibold text-zinc-400 uppercase tracking-wider">Jellyfin account</label>
-          <input autoFocus autoComplete="username" autoCapitalize="none" placeholder="Username" value={username}
+    <div className="min-h-full flex flex-col px-6 sm:px-12 pt-[calc(env(safe-area-inset-top)+2rem)] pb-10">
+      <Logo className="text-[25px]" />
+      <div className="flex-1 grid lg:grid-cols-[1fr_360px] gap-10 lg:gap-20 items-end lg:items-center max-w-6xl w-full mx-auto py-10">
+        <h1 className="font-display font-light text-[clamp(52px,8vw,112px)] leading-[.95] max-w-[12ch] [text-wrap:balance]">
+          <b className="font-extrabold">Swipe</b> on your own. <b className="font-extrabold">Watch</b> what you both said yes to.
+        </h1>
+        <form onSubmit={submit} className="space-y-3 w-full max-w-sm">
+          <label htmlFor="login-user" className="block font-display font-bold text-2xl leading-none mb-1">Sign in with Jellyfin</label>
+          <input id="login-user" autoFocus autoComplete="username" autoCapitalize="none" placeholder="Username" value={username}
             onChange={(e) => setUsername(e.target.value)} className={input} />
-          <input type="password" autoComplete="current-password" placeholder="Password" value={password}
+          <input type="password" aria-label="Password" autoComplete="current-password" placeholder="Password" value={password}
             onChange={(e) => setPassword(e.target.value)} className={input} />
-          {error && <div role="alert" className="text-sm text-rose-300 bg-rose-500/10 border border-rose-500/20 rounded-xl px-3 py-2">{error}</div>}
-          <button disabled={busy || !username} className={`${btnPrimary} w-full py-3.5 mt-2`}>
+          {error && <div role="alert" className="text-sm text-bad border border-bad/40 bg-bad/10 rounded-ctl px-3 py-2">{error}</div>}
+          <button disabled={busy || !username} className={`${btnPrimary} w-full py-3 mt-1`}>
             {busy ? "Signing in…" : "Sign in"}
           </button>
+          <p className="text-sm text-ink-3 pt-1">Use the same account you watch with.</p>
         </form>
       </div>
     </div>

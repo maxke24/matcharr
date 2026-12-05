@@ -119,5 +119,6 @@ export const api = {
   settings: () => req<Settings>("/api/settings"),
   saveSettings: (s: Partial<Settings>) => post<Settings>("/api/settings", s),
   health: () => req<Health>("/api/health"),
+  users: () => req<User[]>("/api/users"),
   filterOptions: () => req<FilterOptions>("/api/filter-options"),
 };

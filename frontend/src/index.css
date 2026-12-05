@@ -2,38 +2,74 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face { font-family: "Big Shoulders"; src: url("/fonts/bigshoulders.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Atkinson Next"; src: url("/fonts/atkinson.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Atkinson Next"; src: url("/fonts/atkinson-italic.woff2") format("woff2"); font-weight: 200 800; font-style: italic; font-display: swap; }
+
+/* Palette shared with "Who watched what": "the den after dark".
+   The UI is colourless (denim + card-stock ivory); hues belong to people.
+   --p1..--p6 are the person slots; --me / --partner point at the two partners' slots. */
+:root {
+  color-scheme: dark;
+  --bg: 20 32 48;          /* den        #142030 */
+  --surface: 26 41 60;     /* couch      #1a293c */
+  --surface-2: 33 51 73;
+  --surface-3: 43 64 90;
+  --ink: 237 230 214;      /* card stock #ede6d6 */
+  --ink-2: 170 179 191;
+  --ink-3: 133 146 166;
+  --p1: 51 140 237; --p2: 231 102 36; --p3: 0 168 136; --p4: 210 142 5; --p5: 226 77 139; --p6: 10 172 35;
+  --me: var(--p1); --partner: var(--p2);
+  --good: 95 207 98;
+  --warn: 251 179 21;
+  --bad: 236 90 90;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: 227 232 238;
+  --surface: 242 244 247;
+  --surface-2: 217 224 232;
+  --surface-3: 204 213 223;
+  --ink: 20 32 48;
+  --ink-2: 71 84 103;
+  --ink-3: 95 107 128;
+  --p1: 37 125 224; --p2: 244 114 48; --p3: 0 184 148; --p4: 242 166 0; --p5: 238 127 172; --p6: 0 138 23;
+  --good: 0 108 16;
+  --warn: 138 95 0;
+  --bad: 190 40 40;
+}
+
 html, body, #root { height: 100%; overscroll-behavior: none; }
 body {
   -webkit-tap-highlight-color: transparent;
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-feature-settings: "cv11", "ss01";
+  @apply bg-den text-ink font-sans;
+  font-size: 15px; line-height: 1.55;
   -webkit-font-smoothing: antialiased;
-  background: #09090b;
 }
-:focus-visible { outline: 2px solid #f43f5e; outline-offset: 2px; }
-::selection { background: #f43f5e55; }
-* { scrollbar-width: thin; scrollbar-color: #3f3f46 transparent; }
+:focus-visible { outline: 2px solid rgb(var(--ink)); outline-offset: 2px; border-radius: 6px; }
+::selection { background: rgb(var(--ink) / .25); }
+* { scrollbar-width: thin; scrollbar-color: rgb(var(--surface-3)) transparent; }
 
 @layer components {
-  .glass { @apply bg-white/[0.06] border border-white/10 backdrop-blur-xl; }
-  .text-gradient { @apply bg-gradient-to-r from-rose-400 to-fuchsia-500 bg-clip-text text-transparent; }
   .shimmer {
-    background: linear-gradient(100deg, #27272a 20%, #3f3f46 40%, #27272a 60%);
+    background: linear-gradient(90deg, rgb(var(--surface)) 0%, rgb(var(--surface-2)) 50%, rgb(var(--surface)) 100%);
     background-size: 200% 100%;
     animation: shimmer 1.4s linear infinite;
   }
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
+  /* a partner's name, underlined in their colour (same device as the whowatched lede) */
+  .who { text-decoration: underline rgb(var(--c)); text-decoration-thickness: .08em; text-underline-offset: .08em; text-decoration-skip-ink: none; }
 }
 
 @keyframes shimmer { to { background-position: -200% 0; } }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes toast { from { transform: translateY(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes pop { 0% { transform: scale(.6) rotate(-6deg); opacity: 0; } 70% { transform: scale(1.06) rotate(2deg); } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+/* the match moment: two strokes, one per partner, slide in and meet */
+@keyframes meet-l { from { transform: translateX(-60vw); } to { transform: none; } }
+@keyframes meet-r { from { transform: translateX(60vw); } to { transform: none; } }
 @keyframes rise { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes float { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(30px, -40px); } }
-@keyframes burst { from { transform: translate(0, 0) scale(.4); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(1); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

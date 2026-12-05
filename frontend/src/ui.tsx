@@ -31,21 +31,28 @@ export function Icon({ name, className = "w-5 h-5", filled, style }: { name: Ico
   );
 }
 
+/* ---------- People ---------- */
+// Partners use the same person slots as "Who watched what": user 1 = slot 1, user 2 = slot 2.
+export const slot = (id: number) => `--p${((id - 1) % 6) + 1}`;
+export const personVar = (id: number) => ({ "--c": `var(${slot(id)})` }) as React.CSSProperties;
+
 /* ---------- Brand ---------- */
-export function Logo({ className = "text-xl" }: { className?: string }) {
+// Wordmark plus two strokes, one per partner (sibling of whowatched's six-stroke mark).
+export function Logo({ className = "text-2xl" }: { className?: string }) {
   return (
-    <div className={`flex items-center gap-2 font-black tracking-tight ${className}`}>
-      <span className="grid place-items-center w-[1.6em] h-[1.6em] rounded-[0.5em] bg-gradient-to-br from-rose-500 to-fuchsia-600 shadow-lg shadow-rose-500/30">
-        <Icon name="heart" filled className="w-[0.9em] h-[0.9em] text-white" />
+    <div className={`inline-flex flex-col gap-[0.25em] font-display font-extrabold leading-[0.9] ${className}`}>
+      <span>Matcharr</span>
+      <span className="flex gap-[3px]" aria-hidden>
+        <i className="block w-[0.6em] h-[0.16em] rounded-[1px] bg-p1" />
+        <i className="block w-[0.6em] h-[0.16em] rounded-[1px] bg-p2" />
       </span>
-      <span>Match<span className="text-gradient">arr</span></span>
     </div>
   );
 }
 
-export function Avatar({ u, className = "w-9 h-9 text-sm" }: { u: User; className?: string }) {
+export function Avatar({ u, className = "w-9 h-9 text-sm" }: { u: Pick<User, "id" | "name">; className?: string }) {
   return (
-    <span className={`${className} shrink-0 rounded-full grid place-items-center font-bold text-white ring-2 ring-white/10`} style={{ background: u.avatar_color }}>
+    <span className={`${className} shrink-0 rounded-full grid place-items-center font-bold text-white`} style={{ background: `rgb(var(${slot(u.id)}))` }}>
       {u.name[0]?.toUpperCase()}
     </span>
   );
@@ -54,10 +61,10 @@ export function Avatar({ u, className = "w-9 h-9 text-sm" }: { u: User; classNam
 /* ---------- Controls ---------- */
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
   return (
-    <div className="inline-flex p-1 rounded-full glass">
+    <div className="inline-flex p-[3px] gap-0.5 rounded-ctl bg-surface border border-ink/20">
       {options.map(([k, label]) => (
         <button key={k} onClick={() => onChange(k)}
-          className={`px-4 py-1.5 rounded-full text-sm font-semibold transition ${value === k ? "bg-white text-zinc-900 shadow" : "text-zinc-400 hover:text-white"}`}>
+          aria-pressed={value === k} className={`px-3.5 py-1.5 rounded-[4px] text-sm font-medium transition-colors ${value === k ? "bg-high text-ink" : "text-ink-2 hover:text-ink"}`}>
           {label}
         </button>
       ))}
@@ -68,12 +75,12 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 export function Poster({ card, className = "" }: { card: Pick<Card, "poster_url" | "title">; className?: string }) {
   const [loaded, setLoaded] = useState(false);
   return (
-    <div className={`${/\b(absolute|fixed)\b/.test(className) ? "" : "relative"} overflow-hidden bg-zinc-800 ${className}`}>
+    <div className={`${/\b(absolute|fixed)\b/.test(className) ? "" : "relative"} overflow-hidden bg-raised ${className}`}>
       {card.poster_url ? (
         <img src={card.poster_url} alt={card.title} loading="lazy" draggable={false} onLoad={() => setLoaded(true)}
           className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${loaded ? "opacity-100" : "opacity-0"}`} />
       ) : (
-        <div className="absolute inset-0 grid place-items-center text-zinc-600"><Icon name="film" className="w-1/3 h-1/3" /></div>
+        <div className="absolute inset-0 grid place-items-center text-ink-3"><Icon name="film" className="w-1/3 h-1/3" /></div>
       )}
       {card.poster_url && !loaded && <div className="absolute inset-0 shimmer" />}
     </div>
@@ -82,13 +89,15 @@ export function Poster({ card, className = "" }: { card: Pick<Card, "poster_url"
 
 export function Badge({ status, className = "" }: { status: string; className?: string }) {
   const color: Record<string, string> = {
-    Available: "bg-emerald-500/90 text-white",
-    "Partially Available": "bg-teal-500/90 text-white",
-    Processing: "bg-amber-400/90 text-zinc-900",
-    Requested: "bg-indigo-500/90 text-white",
+    Available: "bg-night/80 text-[#7ee081]",
+    "Partially Available": "bg-night/80 text-[#7ee081]",
+    Processing: "bg-night/80 text-[#fbb315]",
+    Requested: "bg-night/80 text-paper",
+    "Request failed": "bg-night/80 text-[#ff8a8a]",
   };
+  // status chips sit on posters, so they keep a fixed dark ground in both themes
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold backdrop-blur ${color[status] ?? "bg-zinc-700/90 text-zinc-100"} ${className}`}>
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-semibold backdrop-blur ${color[status] ?? "bg-night/80 text-paper"} ${className}`}>
       {status}
     </span>
   );
@@ -102,10 +111,10 @@ export function Sheet({ onClose, children, className = "" }: { onClose: () => vo
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm animate-[fadein_.2s]" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-night/60 backdrop-blur-[2px] animate-[fadein_.2s]" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal
-        className={`relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-zinc-900 border border-white/10 shadow-2xl animate-[sheet_.3s_cubic-bezier(.2,.9,.3,1)] pb-[env(safe-area-inset-bottom)] ${className}`}>
-        <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 w-9 h-9 grid place-items-center rounded-full bg-black/50 backdrop-blur hover:bg-black/70">
+        className={`relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-card sm:rounded-card bg-surface shadow-lift animate-[sheet_.3s_cubic-bezier(.2,.9,.3,1)] pb-[env(safe-area-inset-bottom)] ${className}`}>
+        <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 w-9 h-9 grid place-items-center rounded-full bg-night/60 text-paper backdrop-blur hover:bg-night/85">
           <Icon name="x" className="w-4 h-4" />
         </button>
         {children}
@@ -121,12 +130,12 @@ export function TrailerModal({ youtubeKey, onClose }: { youtubeKey: string; onCl
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[60] bg-black/95 flex flex-col items-center justify-center p-4 animate-[fadein_.2s]" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] bg-night/95 text-paper flex flex-col items-center justify-center p-4 animate-[fadein_.2s]" onClick={onClose}>
       <div className="w-full aspect-video max-w-4xl">
-        <iframe className="w-full h-full rounded-2xl shadow-2xl" src={`https://www.youtube-nocookie.com/embed/${youtubeKey}?autoplay=1`}
+        <iframe className="w-full h-full rounded-card shadow-lift" src={`https://www.youtube-nocookie.com/embed/${youtubeKey}?autoplay=1`}
           title="Trailer" allow="autoplay; encrypted-media; fullscreen" allowFullScreen />
       </div>
-      <button className="mt-6 px-5 py-2.5 rounded-full glass font-semibold flex items-center gap-2"><Icon name="x" className="w-4 h-4" /> Close</button>
+      <button className="mt-6 px-4 py-2 rounded-ctl border border-paper/25 font-semibold flex items-center gap-2 hover:border-paper/50"><Icon name="x" className="w-4 h-4" /> Close</button>
     </div>
   );
 }
@@ -148,7 +157,7 @@ export function Toaster() {
   return (
     <div className="fixed top-[calc(env(safe-area-inset-top)+0.75rem)] inset-x-0 z-[70] flex flex-col items-center gap-2 pointer-events-none px-4" aria-live="polite">
       {items.map((t) => (
-        <div key={t.id} className="px-4 py-2.5 rounded-2xl bg-zinc-800/95 border border-white/10 shadow-xl backdrop-blur text-sm animate-[toast_.3s_ease-out] max-w-sm">
+        <div key={t.id} className="px-4 py-2.5 rounded-card bg-high border border-ink/20 shadow-lift text-sm animate-[toast_.3s_ease-out] max-w-sm">
           {t.msg}
         </div>
       ))}
@@ -159,15 +168,33 @@ export function Toaster() {
 export function Empty({ icon, title, body, action }: { icon: IconName; title: string; body?: string; action?: React.ReactNode }) {
   return (
     <div className="h-full min-h-[50vh] flex flex-col items-center justify-center text-center p-8">
-      <div className="w-16 h-16 rounded-2xl glass grid place-items-center mb-4 text-rose-400"><Icon name={icon} className="w-8 h-8" /></div>
-      <h3 className="text-lg font-bold">{title}</h3>
-      {body && <p className="text-sm text-zinc-400 mt-1 max-w-xs">{body}</p>}
+      <Icon name={icon} className="w-9 h-9 mb-3 text-ink-3" />
+      <h3 className="font-display font-bold text-3xl leading-none">{title}</h3>
+      {body && <p className="text-ink-2 mt-2 max-w-xs">{body}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
 
 export const btnPrimary =
-  "inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full font-semibold text-white bg-gradient-to-r from-rose-500 to-fuchsia-600 shadow-lg shadow-rose-500/25 hover:brightness-110 active:scale-[.97] transition disabled:opacity-50 disabled:pointer-events-none";
-export const btnGhost = "inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full font-semibold glass hover:bg-white/10 active:scale-[.97] transition";
+  "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-ctl font-semibold bg-ink text-den border border-ink hover:bg-ink/90 active:scale-[.98] transition disabled:bg-transparent disabled:text-ink-3 disabled:border-ink/20 disabled:pointer-events-none";
+export const btnGhost =
+  "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-ctl font-semibold border border-ink/20 bg-surface hover:border-ink/45 active:scale-[.98] transition";
 export const typeLabel = (c: Pick<Card, "media_type">) => (c.media_type === "tv" ? "Series" : "Movie");
+
+/* ---------- Theme (same light/dark pair as "Who watched what") ---------- */
+export type ThemePref = "system" | "light" | "dark";
+const THEME_KEY = "matcharr-theme";
+export const getThemePref = (): ThemePref => (localStorage.getItem(THEME_KEY) as ThemePref) || "system";
+export function applyTheme(pref: ThemePref = getThemePref()) {
+  const t = pref === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : pref;
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#e3e8ee" : "#142030");
+}
+export function setThemePref(pref: ThemePref) {
+  if (pref === "system") localStorage.removeItem(THEME_KEY);
+  else localStorage.setItem(THEME_KEY, pref);
+  applyTheme(pref);
+}
+export const btnLike =
+  "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-ctl font-semibold bg-me text-white border border-me hover:brightness-110 active:scale-[.98] transition";

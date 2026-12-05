@@ -1,6 +1,6 @@
 // App-shell cache: network-first for pages/assets, never cache the API.
-const CACHE = "matcharr-v1";
-const SHELL = ["/", "/manifest.json", "/icon-192.png", "/icon-512.png"];
+const CACHE = "matcharr-v2";
+const SHELL = ["/", "/manifest.json", "/icon-192.png", "/icon-512.png", "/fonts/bigshoulders.woff2", "/fonts/atkinson.woff2"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Action, activeFilters, api, Card, FilterOptions, Health, MatchItem, Settings, Stats, User } from "./api";
 import { DetailsSheet } from "./Deck";
-import { Avatar, Badge, btnGhost, btnPrimary, Empty, Icon, IconName, Poster, Segmented, toast, TrailerModal, typeLabel } from "./ui";
+import { Avatar, Badge, btnGhost, btnPrimary, Empty, getThemePref, Icon, IconName, Poster, Segmented, setThemePref, ThemePref, toast, TrailerModal, typeLabel } from "./ui";
 
 const sameCard = (a: Card, b: Card) => a.tmdb_id === b.tmdb_id && a.media_type === b.media_type;
 
@@ -9,8 +9,8 @@ function PageHeader({ title, sub, children }: { title: string; sub?: string; chi
   return (
     <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
       <div>
-        <h1 className="text-3xl font-black tracking-tight">{title}</h1>
-        {sub && <p className="text-zinc-400 mt-1">{sub}</p>}
+        <h1 className="font-display font-extrabold text-[40px] md:text-5xl leading-[.95]">{title}</h1>
+        {sub && <p className="text-ink-2 mt-1.5">{sub}</p>}
       </div>
       {children}
     </div>
@@ -55,7 +55,7 @@ export function Matches({ onDiscover }: { onDiscover: () => void }) {
     return error ? <Empty icon="info" title="Couldn't load matches" body={error} /> : (
       <div className={page}>
         <div className="h-9 w-40 rounded-lg shimmer mb-8" />
-        <Grid>{Array.from({ length: 8 }, (_, i) => <div key={i} className="aspect-[2/3] rounded-2xl shimmer" />)}</Grid>
+        <Grid>{Array.from({ length: 8 }, (_, i) => <div key={i} className="aspect-[2/3] rounded-card shimmer" />)}</Grid>
       </div>
     );
   if (!items.length)
@@ -70,33 +70,32 @@ export function Matches({ onDiscover }: { onDiscover: () => void }) {
       </PageHeader>
       <Grid>
         {shown.map((m, i) => (
-          <button key={m.id} onClick={() => setOpen(m)} className="group text-left animate-[rise_.4s_ease-out_both]" style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}>
-            <div className="relative rounded-2xl overflow-hidden ring-1 ring-white/10 shadow-lg transition group-hover:-translate-y-1 group-hover:shadow-2xl group-hover:shadow-rose-500/10 group-hover:ring-white/25">
+          <button key={m.id} onClick={() => setOpen(m)} className="group text-left">
+            <div className="relative rounded-poster overflow-hidden outline outline-2 outline-offset-[3px] outline-transparent transition-[outline-color] group-hover:outline-ink/25">
               <Poster card={m.media} className="aspect-[2/3]" />
               <div className="absolute top-2 left-2">
-                {m.can_retry ? <Badge status="Request failed" className="!bg-rose-600/90" /> : <Badge status={m.display_status} />}
+                <Badge status={m.can_retry ? "Request failed" : m.display_status} />
               </div>
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent opacity-0 group-hover:opacity-100 transition" />
             </div>
             <div className="mt-2 px-0.5">
-              <div className="font-semibold text-sm leading-tight line-clamp-1">{m.media.title}</div>
-              <div className="text-xs text-zinc-500 mt-0.5">{typeLabel(m.media)}{m.media.year && ` · ${m.media.year}`}</div>
+              <div className="font-semibold leading-tight line-clamp-2 group-hover:underline underline-offset-[3px] decoration-ink-3">{m.media.title}</div>
+              <div className="text-xs text-ink-3 mt-0.5">{typeLabel(m.media)}{m.media.year && ` · ${m.media.year}`}</div>
             </div>
           </button>
         ))}
       </Grid>
-      {!shown.length && <p className="text-center text-zinc-500 py-16">No {filter === "tv" ? "series" : "movies"} matched yet.</p>}
+      {!shown.length && <p className="text-center text-ink-3 py-16">No {filter === "tv" ? "series" : "movies"} matched yet.</p>}
 
       {open && (
         <DetailsSheet card={open.media} onClose={() => setOpen(null)} onTrailer={() => setTrailer(open.media.trailer_key!)}
           footer={
-            <div className="w-full mt-2 p-4 rounded-2xl bg-white/5 border border-white/10 text-sm flex items-center gap-3">
+            <div className="w-full mt-2 p-4 rounded-card bg-raised text-sm flex items-center gap-3">
               <div className="flex-1">
                 <div className="flex items-center gap-2 font-semibold">
-                  Status {open.can_retry ? <Badge status="Request failed" className="!bg-rose-600/90" /> : <Badge status={open.display_status} />}
+                  Status <Badge status={open.can_retry ? "Request failed" : open.display_status} />
                 </div>
-                {open.matched_at && <div className="text-zinc-500 text-xs mt-1">Matched {new Date(open.matched_at + "Z").toLocaleDateString(undefined, { dateStyle: "medium" })}</div>}
-                {open.can_retry && open.jellyseerr_status_text && <div className="text-rose-300 text-xs mt-1">{open.jellyseerr_status_text}</div>}
+                {open.matched_at && <div className="text-ink-3 text-xs mt-1">Matched {new Date(open.matched_at + "Z").toLocaleDateString(undefined, { dateStyle: "medium" })}</div>}
+                {open.can_retry && open.jellyseerr_status_text && <div className="text-bad text-xs mt-1">{open.jellyseerr_status_text}</div>}
               </div>
               {open.can_retry && (
                 <button disabled={retrying === open.id} onClick={() => retry(open)} className={btnPrimary}>
@@ -117,10 +116,10 @@ function Grid({ children }: { children: React.ReactNode }) {
 
 /* ================= Taste ================= */
 const ACTION_META: Record<Action, { icon: IconName; label: string; color: string }> = {
-  like: { icon: "heart", label: "Likes", color: "text-emerald-400" },
-  superlike: { icon: "star", label: "Super", color: "text-sky-400" },
-  dislike: { icon: "x", label: "Nopes", color: "text-rose-500" },
-  skip: { icon: "eye", label: "Seen", color: "text-zinc-300" },
+  like: { icon: "heart", label: "likes", color: "text-me" },
+  superlike: { icon: "star", label: "super-likes", color: "text-me" },
+  dislike: { icon: "x", label: "nopes", color: "text-ink" },
+  skip: { icon: "eye", label: "seen it", color: "text-ink-2" },
 };
 
 export function Taste({ userId, onboarding, onDone }: { userId: number; onboarding: boolean; onDone: () => void }) {
@@ -180,34 +179,34 @@ export function Taste({ userId, onboarding, onDone }: { userId: number; onboardi
       <div className="grid lg:grid-cols-[1fr_380px] gap-6 items-start">
         <section className="space-y-6 min-w-0">
           <div className="relative">
-            <Icon name="search" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
+            <Icon name="search" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-3" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search movies & series…" autoFocus={onboarding}
-              className="w-full pl-12 pr-10 py-3.5 rounded-2xl bg-white/5 border border-white/10 outline-none placeholder:text-zinc-500 focus:border-rose-400 focus:bg-white/10 transition" />
-            {q && <button onClick={() => setQ("")} aria-label="Clear" className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-zinc-400 hover:bg-white/10"><Icon name="x" className="w-4 h-4" /></button>}
+              className="w-full pl-12 pr-10 py-3.5 rounded-card bg-surface border border-ink/20 outline-none placeholder:text-ink-3 focus:border-ink transition" />
+            {q && <button onClick={() => setQ("")} aria-label="Clear" className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-ink-2 hover:bg-raised"><Icon name="x" className="w-4 h-4" /></button>}
           </div>
 
           {results && (
-            results.length === 0 ? <p className="text-zinc-500 text-center py-8">No results for “{q}”</p> : (
+            results.length === 0 ? <p className="text-ink-3 text-center py-8">No results for “{q}”</p> : (
               <div className="grid grid-cols-3 sm:grid-cols-4 xl:grid-cols-5 gap-3">
                 {results.map((c) => {
                   const liked = isIn(c, "likes"), disliked = isIn(c, "dislikes");
                   return (
-                    <div key={`${c.media_type}${c.tmdb_id}`} className="animate-[rise_.3s_ease-out_both]">
-                      <div className={`relative rounded-xl overflow-hidden ring-2 transition ${liked ? "ring-emerald-400" : disliked ? "ring-rose-500" : "ring-transparent"}`}>
+                    <div key={`${c.media_type}${c.tmdb_id}`}>
+                      <div className={`relative rounded-poster overflow-hidden outline outline-2 outline-offset-2 transition ${liked ? "outline-me" : disliked ? "outline-ink-3" : "outline-transparent"}`}>
                         <Poster card={c} className={`aspect-[2/3] transition ${disliked ? "grayscale opacity-60" : ""}`} />
-                        <div className="absolute inset-x-0 bottom-0 p-1.5 flex justify-center gap-2 bg-gradient-to-t from-black/90 to-transparent pt-8">
+                        <div className="absolute inset-x-0 bottom-0 p-1.5 flex justify-center gap-2 bg-gradient-to-t from-night/90 to-transparent pt-8">
                           <button onClick={() => toggle(c, "dislikes")} aria-label={`Dislike ${c.title}`} aria-pressed={disliked}
-                            className={`w-9 h-9 grid place-items-center rounded-full transition active:scale-90 ${disliked ? "bg-rose-500 text-white" : "bg-black/60 backdrop-blur text-rose-400 hover:bg-black/80"}`}>
+                            className={`w-9 h-9 grid place-items-center rounded-full transition active:scale-90 ${disliked ? "bg-paper text-night" : "bg-night/70 text-paper hover:bg-night"}`}>
                             <Icon name="x" className="w-4 h-4" />
                           </button>
                           <button onClick={() => toggle(c, "likes")} aria-label={`Like ${c.title}`} aria-pressed={liked}
-                            className={`w-9 h-9 grid place-items-center rounded-full transition active:scale-90 ${liked ? "bg-emerald-500 text-white" : "bg-black/60 backdrop-blur text-emerald-400 hover:bg-black/80"}`}>
+                            className={`w-9 h-9 grid place-items-center rounded-full transition active:scale-90 ${liked ? "bg-me text-white" : "bg-night/70 text-paper hover:bg-night"}`}>
                             <Icon name="heart" filled={liked} className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
                       <div className="text-xs font-semibold mt-1.5 line-clamp-1">{c.title}</div>
-                      <div className="text-[11px] text-zinc-500">{typeLabel(c)}{c.year && ` · ${c.year}`}</div>
+                      <div className="text-[11px] text-ink-3">{typeLabel(c)}{c.year && ` · ${c.year}`}</div>
                     </div>
                   );
                 })}
@@ -217,19 +216,19 @@ export function Taste({ userId, onboarding, onDone }: { userId: number; onboardi
 
           {!results && stats && stats.recent.length > 0 && (
             <div>
-              <h3 className="font-bold mb-3">Recent swipes</h3>
+              <h3 className="font-display font-bold text-[27px] leading-none mb-3">Recent swipes</h3>
               <div className="flex gap-3 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 pb-2">
                 {stats.recent.map((s, i) => {
                   const m = ACTION_META[s.action];
                   return (
                     <div key={i} className="w-24 shrink-0">
-                      <div className="relative rounded-xl overflow-hidden ring-1 ring-white/10">
+                      <div className="relative rounded-poster overflow-hidden">
                         <Poster card={s} className="aspect-[2/3]" />
-                        <span className={`absolute bottom-1.5 right-1.5 w-7 h-7 grid place-items-center rounded-full bg-black/70 backdrop-blur ${m.color}`}>
+                        <span className={`absolute bottom-1.5 right-1.5 w-7 h-7 grid place-items-center rounded-full bg-night/80 ${s.action === "like" || s.action === "superlike" ? "text-me" : "text-paper"}`}>
                           <Icon name={m.icon} filled={s.action !== "skip" && s.action !== "dislike"} className="w-3.5 h-3.5" />
                         </span>
                       </div>
-                      <div className="text-xs mt-1 line-clamp-1 text-zinc-300">{s.title}</div>
+                      <div className="text-xs mt-1 line-clamp-1 text-ink-2">{s.title}</div>
                     </div>
                   );
                 })}
@@ -237,29 +236,31 @@ export function Taste({ userId, onboarding, onDone }: { userId: number; onboardi
             </div>
           )}
 
-          {onboarding && !n && <button onClick={onDone} className="text-sm text-zinc-400 hover:text-white underline underline-offset-4">Skip for now</button>}
+          {onboarding && !n && <button onClick={onDone} className="text-sm text-ink-2 hover:text-ink underline underline-offset-4">Skip for now</button>}
         </section>
 
         {stats && (
           <aside className="space-y-4">
-            <div className="grid grid-cols-4 gap-2">
+            {/* figures row, as on the whowatched overview: no boxes, divided by rules */}
+            <div className="grid grid-cols-4 pb-2">
               {(Object.keys(ACTION_META) as Action[]).map((a) => (
-                <div key={a} className="rounded-2xl glass p-3 text-center">
-                  <Icon name={ACTION_META[a].icon} filled={a === "like" || a === "superlike"} className={`w-5 h-5 mx-auto ${ACTION_META[a].color}`} />
-                  <div className="text-xl font-black mt-1 tabular-nums">{stats.counts[a] ?? 0}</div>
-                  <div className="text-[11px] text-zinc-500 font-medium">{ACTION_META[a].label}</div>
+                <div key={a} className="px-3 first:pl-0 border-l first:border-l-0 border-ink/20">
+                  <div className="font-display font-extrabold text-[38px] leading-none tabular-nums">{stats.counts[a] ?? 0}</div>
+                  <div className="flex items-center gap-1 text-[12.5px] text-ink-2 mt-1 whitespace-nowrap">
+                    <Icon name={ACTION_META[a].icon} filled={a === "like" || a === "superlike"} className={`w-3.5 h-3.5 ${ACTION_META[a].color}`} />{ACTION_META[a].label}
+                  </div>
                 </div>
               ))}
             </div>
 
             <Panel title="Top genres">
-              {stats.top_genres.length === 0 && <p className="text-sm text-zinc-500">Swipe a bit to build your profile.</p>}
+              {stats.top_genres.length === 0 && <p className="text-sm text-ink-3">Swipe a bit to build your profile.</p>}
               <div className="space-y-2.5">
                 {stats.top_genres.map((g) => (
                   <div key={g.id}>
-                    <div className="flex justify-between text-sm mb-1"><span className="font-medium">{g.name}</span><span className="text-zinc-500 tabular-nums">{g.weight}</span></div>
-                    <div className="h-1.5 rounded-full bg-white/5 overflow-hidden">
-                      <div className="h-full rounded-full bg-gradient-to-r from-rose-500 to-fuchsia-500 transition-all duration-700" style={{ width: `${(g.weight / maxGenre) * 100}%` }} />
+                    <div className="flex justify-between text-sm mb-1"><span className="font-medium">{g.name}</span><span className="text-ink-3 tabular-nums">{g.weight}</span></div>
+                    <div className="h-1.5 rounded-r-sm bg-ink/10 overflow-hidden">
+                      <div className="h-full rounded-r-sm bg-me transition-all duration-700" style={{ width: `${(g.weight / maxGenre) * 100}%` }} />
                     </div>
                   </div>
                 ))}
@@ -273,7 +274,7 @@ export function Taste({ userId, onboarding, onDone }: { userId: number; onboardi
             )}
             {stats.seeds.length > 0 && (
               <Panel title="Seed favorites">
-                <div className="flex flex-wrap gap-1.5">{stats.seeds.map((s) => <Chip key={s.media_type + s.tmdb_id}><Icon name="heart" filled className="w-3 h-3 text-emerald-400" />{s.title}</Chip>)}</div>
+                <div className="flex flex-wrap gap-1.5">{stats.seeds.map((s) => <Chip key={s.media_type + s.tmdb_id}><Icon name="heart" filled className="w-3 h-3 text-me" />{s.title}</Chip>)}</div>
               </Panel>
             )}
           </aside>
@@ -283,14 +284,14 @@ export function Taste({ userId, onboarding, onDone }: { userId: number; onboardi
       {/* Picked tray */}
       {n > 0 && (
         <div className="fixed z-40 left-1/2 -translate-x-1/2 md:ml-32 bottom-[calc(env(safe-area-inset-bottom)+5rem)] md:bottom-6 w-[calc(100%-2rem)] max-w-xl animate-[sheet_.3s_ease-out]">
-          <div className="flex items-center gap-3 p-2 pl-3 rounded-full bg-zinc-800/95 border border-white/10 backdrop-blur-xl shadow-2xl">
+          <div className="flex items-center gap-3 p-2 pl-3 rounded-card bg-high border border-ink/20 shadow-lift">
             <div className="flex -space-x-3 shrink-0">
               {[...picked.likes, ...picked.dislikes].slice(0, 5).map((c) => (
-                <Poster key={c.media_type + c.tmdb_id} card={c} className="w-8 h-11 rounded-md ring-2 ring-zinc-800" />
+                <Poster key={c.media_type + c.tmdb_id} card={c} className="w-8 h-12 rounded-poster ring-2 ring-high" />
               ))}
             </div>
             <div className="flex-1 text-sm min-w-0">
-              <span className="text-emerald-400 font-bold">{picked.likes.length}</span> liked · <span className="text-rose-400 font-bold">{picked.dislikes.length}</span> disliked
+              <b className="font-bold">{picked.likes.length}</b> liked, <b className="font-bold">{picked.dislikes.length}</b> disliked
             </div>
             <button disabled={busy} onClick={save} className={`${btnPrimary} shrink-0`}>
               {busy ? "Saving…" : <><Icon name="check" className="w-4 h-4" /> Save</>}
@@ -304,21 +305,22 @@ export function Taste({ userId, onboarding, onDone }: { userId: number; onboardi
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl glass p-5">
-      <h3 className="font-bold mb-3">{title}</h3>
+    <section className="rounded-card bg-surface p-5">
+      <h3 className="font-display font-bold text-[24px] leading-none mb-4">{title}</h3>
       {children}
     </section>
   );
 }
 
 function Chip({ children }: { children: React.ReactNode }) {
-  return <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.07] border border-white/10 text-xs font-medium">{children}</span>;
+  return <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-high text-ink-2 text-xs font-semibold">{children}</span>;
 }
 
 /* ================= Settings ================= */
 export function SettingsPage({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [s, setS] = useState<Settings | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
+  const [theme, setTheme] = useState<ThemePref>(getThemePref);
 
   useEffect(() => {
     api.settings().then(setS).catch((e) => toast(e.message));
@@ -339,16 +341,16 @@ export function SettingsPage({ user, onLogout }: { user: User; onLogout: () => v
     <div className={`${page} max-w-2xl`}>
       <PageHeader title="Settings" sub="Shared between both of you" />
 
-      <div className="flex items-center gap-4 p-4 rounded-2xl glass mb-8">
+      <div className="flex items-center gap-4 p-4 rounded-card bg-surface mb-10">
         <Avatar u={user} className="w-14 h-14 text-xl" />
         <div className="flex-1 min-w-0">
-          <div className="font-bold text-lg truncate">{user.name}</div>
-          <div className="text-sm text-zinc-400">{user.swipe_count} swipes · {user.match_count} matches</div>
+          <div className="font-display font-extrabold text-3xl leading-none truncate">{user.name}</div>
+          <div className="text-sm text-ink-2 mt-1">{user.swipe_count} swipes, {user.match_count} matches</div>
         </div>
         <button onClick={onLogout} className={`${btnGhost} text-sm`}><Icon name="logout" className="w-4 h-4" /> Log out</button>
       </div>
 
-      {!s ? <div className="h-64 rounded-2xl shimmer" /> : (
+      {!s ? <div className="h-64 rounded-card shimmer" /> : (
         <>
           <Filters s={s} update={update} />
           <Group title="Requests">
@@ -356,7 +358,7 @@ export function SettingsPage({ user, onLogout }: { user: User; onLogout: () => v
             <div className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
               <div className="flex-1">
                 <div className="font-semibold">Series requests</div>
-                <div className="text-sm text-zinc-400">How much of a matched series to request</div>
+                <div className="text-sm text-ink-2">How much of a matched series to request</div>
               </div>
               <Segmented value={s.tv_request_mode} options={[["all", "All seasons"], ["first_season", "Season 1"]] as const} onChange={(m) => update({ tv_request_mode: m })} />
             </div>
@@ -368,6 +370,16 @@ export function SettingsPage({ user, onLogout }: { user: User; onLogout: () => v
           </Group>
         </>
       )}
+
+      <Group title="Appearance">
+        <div className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex-1">
+            <div className="font-semibold">Theme</div>
+            <div className="text-sm text-ink-2">Only changes this device</div>
+          </div>
+          <Segmented value={theme} options={[["system", "System"], ["light", "Light"], ["dark", "Dark"]] as const} onChange={(t) => { setThemePref(t); setTheme(t); }} />
+        </div>
+      </Group>
 
       <Group title="Connections">
         <Status label="Database" ok={health?.database} />
@@ -393,9 +405,9 @@ function Filters({ s, update }: { s: Settings; update: (p: Partial<Settings>) =>
 
   return (
     <Group title="Deck filters" action={n > 0 && (
-      <button onClick={() => update(NO_FILTERS)} className="text-xs font-semibold text-rose-400 hover:text-rose-300">Reset {n}</button>
+      <button onClick={() => update(NO_FILTERS)} className="text-sm text-ink-2 hover:text-ink underline underline-offset-4">Reset {n === 1 ? "filter" : `${n} filters`}</button>
     )}>
-      <div className="px-4 pt-4 text-sm text-zinc-400">Applies to both of you, so you keep swiping the same titles.</div>
+      <div className="px-4 pt-4 text-sm text-ink-2">Applies to both of you, so you keep swiping the same titles.</div>
       <Slider label="Released" min={1940} max={THIS_YEAR} step={1} value={s.min_year || 1940}
         format={(v) => (v <= 1940 ? "Any year" : `${v} or later`)} commit={(v) => update({ min_year: v <= 1940 ? 0 : v })} />
       <Slider label="Minimum rating" min={0} max={9} step={0.5} value={s.min_rating}
@@ -404,13 +416,13 @@ function Filters({ s, update }: { s: Settings; update: (p: Partial<Settings>) =>
       <Picker label="Country of origin" hint="Any country" options={opts?.countries} value={s.countries} onChange={(countries) => update({ countries })} />
       <div className="p-4">
         <div className="font-semibold">Hide genres</div>
-        <div className="text-sm text-zinc-400 mb-3">Never show titles in these genres</div>
+        <div className="text-sm text-ink-2 mb-3">Never show titles in these genres</div>
         <div className="flex flex-wrap gap-1.5">
           {(opts?.genres ?? []).map((g) => {
             const on = s.exclude_genres.includes(g);
             return (
               <button key={g} onClick={() => toggleGenre(g)} aria-pressed={on}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${on ? "bg-rose-500/15 border-rose-500/50 text-rose-300 line-through" : "border-white/10 text-zinc-300 hover:bg-white/5"}`}>
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${on ? "bg-ink/10 border-ink/45 text-ink line-through" : "border-ink/20 text-ink-2 hover:bg-raised"}`}>
                 {g}
               </button>
             );
@@ -433,12 +445,12 @@ function Slider({ label, min, max, step, value, format, commit }: {
     <label className="block p-4">
       <div className="flex justify-between mb-3">
         <span className="font-semibold">{label}</span>
-        <span className={`text-sm font-semibold tabular-nums ${v > min ? "text-rose-300" : "text-zinc-400"}`}>{format(v)}</span>
+        <span className={`text-sm font-semibold tabular-nums ${v > min ? "text-ink" : "text-ink-2"}`}>{format(v)}</span>
       </div>
       <input type="range" min={min} max={max} step={step} value={v} onChange={(e) => setV(Number(e.target.value))}
         onPointerUp={done} onKeyUp={done} onBlur={done}
-        className="w-full h-1.5 rounded-full appearance-none cursor-pointer accent-rose-500"
-        style={{ background: `linear-gradient(to right, #f43f5e ${pct}%, #3f3f46 ${pct}%)` }} />
+        className="w-full h-1.5 rounded-full appearance-none cursor-pointer [accent-color:rgb(var(--ink))]"
+        style={{ background: `linear-gradient(to right, rgb(var(--ink)) ${pct}%, rgb(var(--surface-3)) ${pct}%)` }} />
     </label>
   );
 }
@@ -461,20 +473,20 @@ function Picker({ label, hint, options, value, onChange }: {
     <div className="p-4">
       <div className="flex justify-between items-baseline">
         <span className="font-semibold">{label}</span>
-        {!value.length && <span className="text-sm text-zinc-400">{hint}</span>}
+        {!value.length && <span className="text-sm text-ink-2">{hint}</span>}
       </div>
       <div className="flex flex-wrap items-center gap-1.5 mt-3">
         {value.map((c) => (
-          <span key={c} className="inline-flex items-center gap-1 pl-3 pr-1 py-1 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-semibold">
+          <span key={c} className="inline-flex items-center gap-1 pl-3 pr-1 py-1 rounded-full bg-ink/10 border border-ink/30 text-ink text-xs font-semibold">
             {name(c)}
-            <button onClick={() => onChange(value.filter((x) => x !== c))} aria-label={`Remove ${name(c)}`} className="p-0.5 rounded-full hover:bg-white/10">
+            <button onClick={() => onChange(value.filter((x) => x !== c))} aria-label={`Remove ${name(c)}`} className="p-0.5 rounded-full hover:bg-raised">
               <Icon name="x" className="w-3 h-3" />
             </button>
           </span>
         ))}
         <input list={id} value={q} onChange={(e) => pick(e.target.value)} onKeyDown={(e) => e.key === "Enter" && pick(q)}
           placeholder={options ? "Type to add…" : "Loading…"} disabled={!options}
-          className="flex-1 min-w-[8rem] px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-sm outline-none focus:border-rose-400 placeholder:text-zinc-500" />
+          className="flex-1 min-w-[8rem] px-3 py-1.5 rounded-ctl bg-surface border border-ink/20 text-sm outline-none focus:border-ink placeholder:text-ink-3" />
         <datalist id={id}>{options?.filter((o) => !value.includes(o.code)).map((o) => <option key={o.code} value={o.name} />)}</datalist>
       </div>
     </div>
@@ -484,24 +496,24 @@ function Picker({ label, hint, options, value, onChange }: {
 function Group({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="mb-8">
-      <div className="flex items-center justify-between mb-2 px-1">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">{title}</h2>
+      <div className="flex items-center justify-between mb-3 px-0.5">
+        <h2 className="font-display font-bold text-[24px] leading-none">{title}</h2>
         {action}
       </div>
-      <div className="rounded-2xl glass divide-y divide-white/5 overflow-hidden">{children}</div>
+      <div className="rounded-card bg-surface divide-y divide-ink/10 overflow-hidden">{children}</div>
     </section>
   );
 }
 
 function Toggle({ label, desc, on, set }: { label: string; desc: string; on: boolean; set: (v: boolean) => void }) {
   return (
-    <button onClick={() => set(!on)} role="switch" aria-checked={on} className="w-full p-4 flex items-center gap-4 text-left hover:bg-white/[0.03] transition">
+    <button onClick={() => set(!on)} role="switch" aria-checked={on} className="w-full p-4 flex items-center gap-4 text-left hover:bg-raised transition">
       <div className="flex-1">
         <div className="font-semibold">{label}</div>
-        <div className="text-sm text-zinc-400">{desc}</div>
+        <div className="text-sm text-ink-2">{desc}</div>
       </div>
-      <span className={`w-12 h-7 shrink-0 rounded-full relative transition-colors ${on ? "bg-gradient-to-r from-rose-500 to-fuchsia-600" : "bg-zinc-700"}`}>
-        <span className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all ${on ? "left-6" : "left-1"}`} />
+      <span className={`w-12 h-7 shrink-0 rounded-full relative transition-colors ${on ? "bg-ink" : "bg-high"}`}>
+        <span className={`absolute top-1 w-5 h-5 rounded-full transition-all ${on ? "left-6 bg-den" : "left-1 bg-ink-2"}`} />
       </span>
     </button>
   );
@@ -511,11 +523,10 @@ function Status({ label, ok, note }: { label: string; ok?: boolean; note?: strin
   return (
     <div className="p-4 flex items-center gap-3">
       <span className="relative flex w-2.5 h-2.5">
-        {ok && <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-50" />}
-        <span className={`relative w-2.5 h-2.5 rounded-full ${ok === undefined ? "bg-zinc-500" : ok ? "bg-emerald-400" : "bg-rose-500"}`} />
+        <span className={`relative w-2.5 h-2.5 rounded-full ${ok === undefined ? "bg-ink-3" : ok ? "bg-good" : "bg-bad"}`} />
       </span>
       <span className="flex-1 font-semibold">{label}</span>
-      <span className={`text-sm ${ok ? "text-emerald-400" : ok === undefined ? "text-zinc-500" : "text-rose-400"}`}>
+      <span className={`text-sm ${ok ? "text-good" : ok === undefined ? "text-ink-3" : "text-bad"}`}>
         {ok === undefined ? "Checking…" : note ?? (ok ? "Connected" : "Unreachable")}
       </span>
     </div>

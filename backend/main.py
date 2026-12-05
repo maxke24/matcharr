@@ -22,7 +22,8 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("matcharr")
 
 STATIC_DIR = Path(os.getenv("STATIC_DIR", Path(__file__).resolve().parent.parent / "frontend" / "dist"))
-USERS = {1: (cfg.USER_1_NAME, "#f43f5e", cfg.USER_1_JELLYFIN_USER), 2: (cfg.USER_2_NAME, "#38bdf8", cfg.USER_2_JELLYFIN_USER)}
+# Colours = person slots 1 and 2 of the palette shared with "Who watched what" (the UI reads the slot, not this value)
+USERS = {1: (cfg.USER_1_NAME, "#338ced", cfg.USER_1_JELLYFIN_USER), 2: (cfg.USER_2_NAME, "#e76624", cfg.USER_2_JELLYFIN_USER)}
 COOKIE = "matcharr_session"
 PUBLIC_API = {"/api/auth/login", "/api/auth/logout", "/api/health"}
 
@@ -45,6 +46,7 @@ async def lifespan(_: FastAPI):
                 db.add(User(id=uid, name=name, avatar_color=color))
             else:
                 u.name = name
+                u.avatar_color = color
         await db.commit()
     yield
     await tmdb.close()
